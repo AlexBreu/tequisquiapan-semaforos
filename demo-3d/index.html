@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tequisquiapan · semáforos coordinados (maqueta 3D)</title>
+<meta name="description" content="Maqueta 3D interactiva de una propuesta ciudadana: semáforos coordinados, detección, botón peatonal y prioridad para ambulancias en el acceso norte de Tequisquiapan, Querétaro.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b1119;--glass:rgba(12,19,29,.78);--line:rgba(255,255,255,.12);--ink:#e9eef5;--mut:#9fb0c3;--acc:#45d6ff;--ok:#28e06a;--bad:#ff5a4a;--warn:#ffc21f;--r:10px}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.4 'IBM Plex Sans',system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+canvas#lienzo{position:fixed;inset:0;width:100vw;height:100vh;display:block;touch-action:none}
+h1,h2,h3{font-family:'Barlow Semi Condensed',sans-serif;margin:0;letter-spacing:.01em}
+.glass{background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:var(--r)}
+button{font:inherit;color:inherit;cursor:pointer}
+.mono{font-family:'IBM Plex Mono',monospace}
+/* panel izquierdo */
+#panel{position:fixed;left:12px;top:12px;bottom:140px;width:292px;overflow:auto;padding:14px 14px 10px;z-index:5}
+#panel h1{font-size:22px;line-height:1.05;font-weight:700}
+#panel .sub{color:var(--mut);font-size:12px;margin:2px 0 10px}
+.sec{border-top:1px solid var(--line);padding:10px 0 4px;margin-top:8px}
+.sec h3{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--mut);font-weight:600;margin-bottom:7px}
+.fila{display:flex;flex-wrap:wrap;gap:6px}
+.btn{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;text-align:left;transition:.15s}
+.btn:hover{background:rgba(255,255,255,.12)}
+.btn.on{background:rgba(69,214,255,.18);border-color:var(--acc);color:#fff}
+.btn.tg{width:100%;display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.btn.tg::after{content:"";width:30px;height:16px;border-radius:9px;background:rgba(255,255,255,.18);box-shadow:inset 0 0 0 1px var(--line);background-image:radial-gradient(circle at 8px 8px,#fff 6px,transparent 7px);background-repeat:no-repeat;transition:.15s}
+.btn.tg.on::after{background-color:var(--ok);background-position:14px 0}
+.btn.accion{background:rgba(255,90,74,.15);border-color:rgba(255,90,74,.55)}
+.btn.princ{background:var(--acc);color:#04202a;border-color:var(--acc);font-weight:600}
+.pq{font-size:12px;color:var(--mut);margin:4px 0 0}
+.nota{font-size:11.5px;color:var(--mut);margin:6px 0 0}
+/* barra superior derecha */
+#sup{position:fixed;right:12px;top:12px;display:flex;gap:6px;z-index:6}
+#sup .btn{padding:7px 11px}
+#reloj{font-family:'IBM Plex Mono',monospace;color:var(--mut);align-self:center;padding:0 8px}
+/* panel derecho */
+#der{position:fixed;right:12px;top:58px;width:330px;max-height:calc(100vh - 210px);overflow:auto;padding:12px;z-index:5}
+#der h3{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--mut);margin:0 0 6px;font-weight:600}
+#anillo{width:100%;height:84px;display:block}
+#ctl-estado{font-size:12.5px;line-height:1.5}
+.rojo{color:var(--bad);font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{font-weight:500;color:var(--mut);font-size:11px;text-align:left;padding:2px 0}
+td{padding:3px 0;border-top:1px solid var(--line)}
+.num{text-align:right;font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums}
+td.bien{color:var(--ok)} td.mal{color:var(--bad)} td.num{padding-left:8px;white-space:nowrap}
+ul#bit{list-style:none;margin:0;padding:0;font-size:11.5px;color:var(--mut);max-height:98px;overflow:hidden}
+ul#bit li{padding:1px 0;border-top:1px solid rgba(255,255,255,.05)} ul#bit span{font-family:'IBM Plex Mono',monospace;color:#6f8399} ul#bit b{color:var(--acc);font-weight:500}
+ul#bit li.preempt b{color:var(--bad)} ul#bit li.ped b{color:var(--ok)} ul#bit li.plan b{color:#b58cff}
+.sp{height:10px}
+/* diagrama */
+#abajo{position:fixed;left:12px;right:12px;bottom:12px;height:118px;z-index:5;padding:8px 10px 6px 10px}
+#abajo .tt{position:absolute;left:44px;top:4px;font-size:11px;color:var(--mut);z-index:1;pointer-events:none}
+#abajo .lg{position:absolute;right:12px;top:5px;font-size:11px;color:var(--mut);display:flex;gap:12px;z-index:1;pointer-events:none}
+#abajo .lg i{display:inline-block;width:10px;height:6px;margin-right:4px;vertical-align:middle}
+canvas#diag{width:100%;height:100%;display:block}
+/* etiquetas */
+#etqs{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:3}
+.etq{position:absolute;left:0;top:0;white-space:nowrap;font-size:11.5px;padding:2px 8px;border-radius:12px;background:rgba(10,16,24,.72);border:1px solid rgba(255,255,255,.22);color:#fff;will-change:transform}
+.etq.puente{background:rgba(227,182,58,.9);color:#2b2100;border-color:transparent;font-weight:600}
+.etq.ing{background:rgba(69,214,255,.9);color:#032632;border-color:transparent}
+#aviso{position:fixed;left:50%;top:14px;transform:translate(-50%,-80px);background:rgba(10,16,24,.9);border:1px solid var(--line);padding:8px 14px;border-radius:20px;font-size:13px;z-index:9;transition:.3s;max-width:90vw;text-align:center}
+#aviso.v{transform:translate(-50%,0)}
+.comparar #cabeceras{display:flex}
+#cabeceras{display:none;position:fixed;left:0;right:0;top:66px;z-index:4;pointer-events:none}
+#cabeceras div{flex:1;text-align:left;padding-left:14px}
+#cabeceras span{display:inline-block;padding:4px 12px;border-radius:14px;background:rgba(10,16,24,.82);border:1px solid var(--line);font-size:12.5px}
+#cabeceras .a span{border-color:rgba(255,90,74,.6)} #cabeceras .b span{border-color:rgba(40,224,106,.7)}
+.comparar::after{content:"";position:fixed;left:50%;top:0;bottom:0;width:2px;background:rgba(255,255,255,.55);z-index:2;pointer-events:none}
+/* recorrido */
+#tour{position:fixed;left:50%;bottom:142px;transform:translate(-50%,30px);width:min(640px,calc(100vw - 24px));padding:12px 14px 10px;z-index:8;opacity:0;pointer-events:none;transition:.3s}
+#tour.v{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#tour-t{font:600 18px 'Barlow Semi Condensed';color:var(--acc);margin-bottom:3px}
+#tour-d{font-size:13.5px;margin-bottom:8px}
+#tour .fila{align-items:center}
+#tour-barra{height:3px;background:var(--acc);width:0;margin:0 -14px -10px;border-radius:0 0 10px 10px}
+/* ventana */
+#modal{position:fixed;inset:0;background:rgba(4,8,12,.78);z-index:20;display:none;align-items:center;justify-content:center;padding:16px}
+#modal.v{display:flex}
+#modal .caja{max-width:720px;max-height:90vh;overflow:auto;padding:22px 24px;background:#0f1822;border:1px solid var(--line);border-radius:14px;position:relative}
+#modal h2{font-size:26px;margin-bottom:6px}
+#modal h3{font-size:15px;color:var(--acc);margin:14px 0 4px}
+#modal p,#modal li{font-size:13.5px;color:#d6dfeb;margin:4px 0}
+#modal a{color:var(--acc)}
+#modal-x{position:absolute;right:12px;top:10px;background:none;border:0;font-size:22px;color:var(--mut)}
+.chip{display:inline-block;font-size:10.5px;padding:1px 6px;border-radius:9px;margin-right:4px;font-weight:600;letter-spacing:.04em}
+.chip.e{background:rgba(40,224,106,.2);color:var(--ok)} .chip.i{background:rgba(255,194,31,.18);color:var(--warn)}
+body.panel-cerrado #panel{display:none}
+body:not(.ing) .solo-ing{display:none}
+@media (max-width:760px){
+  #panel{right:12px;width:auto;bottom:132px;top:56px}
+  #der{display:none}
+  #sup{left:12px;right:12px;justify-content:flex-end}
+  #abajo{height:92px}
+  #tour{bottom:112px}
+}
+@media (max-width:1100px) and (min-width:761px){ #der{width:290px} }
+</style>
+</head>
+<body>
+<canvas id="lienzo" aria-label="Maqueta 3D de los semáforos del acceso norte de Tequisquiapan"></canvas>
+<div id="etqs"></div>
+<div id="cabeceras"><div class="a"><span>REFERENCIA · semáforos sin coordinar <small>(no es el estado actual)</small></span></div><div class="b"><span>PROPUESTA · coordinación, detección y prioridad</span></div></div>
+<div id="aviso" role="status"></div>
+
+<aside id="panel" class="glass">
+  <h1>Tequisquiapan<br>semáforos coordinados</h1>
+  <div class="sub">Maqueta de una propuesta ciudadana · 6 cruces de la MEX-120, acceso norte</div>
+  <button class="btn princ" id="b-tour" style="width:100%">▶ Recorrido guiado</button>
+
+  <div class="sec"><h3>Demanda</h3>
+    <div class="fila">
+      <button class="btn" data-g="esc" data-v="semana">Entre semana</button>
+      <button class="btn" data-g="esc" data-v="finde">Fin de semana</button>
+      <button class="btn" data-g="esc" data-v="feria">Feria / puente</button>
+    </div>
+    <div class="pq" id="flujo-info"></div>
+    <div class="pq" id="plan-info"></div>
+    <button class="btn tg" id="t-auto" style="margin-top:6px">Elegir plan según los lazos</button>
+  </div>
+
+  <div class="sec"><h3>La propuesta, pieza por pieza</h3>
+    <button class="btn tg" id="t-coordinar">Onda verde (desfases del estudio)</button>
+    <button class="btn tg" id="t-deteccion">Lazos y cámaras (salta fase vacía)</button>
+    <button class="btn tg" id="t-peaton">Botón y fase peatonal</button>
+    <button class="btn tg" id="t-preempcion">Prioridad a ambulancias</button>
+    <button class="btn tg" id="t-puente">Puente peatonal</button>
+    <div class="nota">Estos interruptores actúan sobre el lado «Propuesta». El lado «Referencia» no coordina, no detecta, no tiene fase peatonal ni prioridad y conserva el puente.</div>
+  </div>
+
+  <div class="sec"><h3>Probar</h3>
+    <div class="fila">
+      <button class="btn accion" id="b-amb-n">🚑 Ambulancia ↑ norte</button>
+      <button class="btn accion" id="b-amb-s">🚑 Ambulancia ↓ sur</button>
+    </div>
+    <div class="pq">Botón peatonal en el cruce:</div>
+    <div class="fila" style="margin-top:4px">
+      <button class="btn" data-g="cruce" data-v="1">1</button><button class="btn" data-g="cruce" data-v="2">2</button><button class="btn" data-g="cruce" data-v="3">3</button><button class="btn" data-g="cruce" data-v="4">4</button><button class="btn" data-g="cruce" data-v="5">5</button>
+      <button class="btn" id="b-boton">🚶 Pulsar</button>
+    </div>
+  </div>
+
+  <div class="sec"><h3>Vista</h3>
+    <div class="fila">
+      <button class="btn" data-g="vista" data-v="pro">Propuesta</button>
+      <button class="btn" data-g="vista" data-v="cmp">Comparar</button>
+      <button class="btn" data-g="vista" data-v="ref">Referencia</button>
+    </div>
+    <div class="fila" style="margin-top:6px">
+      <button class="btn" data-g="cam" data-v="general">General</button>
+      <button class="btn" data-g="cam" data-v="todo">Todo el tramo</button>
+      <button class="btn" data-g="cam" data-v="c2">Cruce 2 y puente</button>
+      <button class="btn" data-g="cam" data-v="c3">Centro</button>
+      <button class="btn" data-g="cam" data-v="c6">Entronque</button>
+      <button class="btn" data-g="cam" data-v="poste">Poste</button>
+    </div>
+    <div class="fila" style="margin-top:6px">
+      <button class="btn" data-g="vel" data-v="1">1×</button><button class="btn" data-g="vel" data-v="2">2×</button><button class="btn" data-g="vel" data-v="4">4×</button><button class="btn" data-g="vel" data-v="8">8×</button>
+    </div>
+    <button class="btn tg" id="t-ing" style="margin-top:8px">Capa de ingeniería</button>
+    <button class="btn tg" id="t-etq">Etiquetas</button>
+    <button class="btn tg" id="t-sombras">Sombras</button>
+  </div>
+</aside>
+
+<div id="sup">
+  <span id="reloj" title="Tiempo simulado">0:00</span>
+  <button class="btn glass" id="b-pausa" title="Pausa (barra espaciadora)">❚❚</button>
+  <button class="btn glass" id="b-panel">☰ Panel</button>
+  <button class="btn glass" id="b-info">¿Qué es esto?</button>
+</div>
+
+<aside id="der" class="glass">
+  <h3>Controlador del cruce</h3>
+  <div class="fila" style="margin-bottom:6px">
+    <button class="btn" data-g="cruce" data-v="1">1</button><button class="btn" data-g="cruce" data-v="2">2</button><button class="btn" data-g="cruce" data-v="3">3</button><button class="btn" data-g="cruce" data-v="4">4</button><button class="btn" data-g="cruce" data-v="5">5</button>
+    <button class="btn" data-g="cruce" data-v="6">6</button>
+  </div>
+  <canvas id="anillo"></canvas>
+  <div id="ctl-estado"></div>
+  <div class="sp"></div>
+  <h3>Referencia contra propuesta</h3>
+  <table id="met"></table>
+  <div class="nota">Mismos autos en ambos lados. Maqueta didáctica: estos números ilustran, no son los del estudio. En la referencia los peatones suben al puente (≈35 %, supuesto) o cruzan entre los autos sin esperar un verde: lo segundo es más rápido y expone al peatón. En la propuesta esperan el avance peatonal y cruzan protegidos, pero el refugio espera la siguiente ventana: es el caso «sin escalonar» del estudio (hasta 102 a 120 s), que el estudio reduce con un desfase entre las dos mitades que aún hay que diseñar con el controlador. Con pocos peatones, estos promedios tardan en estabilizarse.</div>
+  <div class="nota mono" id="colas"></div>
+  <div class="sp"></div>
+  <h3>Mensajes entre controladores</h3>
+  <ul id="bit"></ul>
+</aside>
+
+<section id="abajo" class="glass">
+  <div class="tt">Diagrama espacio-tiempo · franjas: verde / rojo de la carretera en cada cruce · líneas: autos</div>
+  <div class="lg"><span><i style="background:#28e06a"></i>verde</span><span><i style="background:#dc3c32"></i>rojo</span><span><i style="background:#fff"></i>norte</span><span><i style="background:#82beff"></i>sur</span><span><i style="background:#ff3a2e"></i>ambulancia</span></div>
+  <canvas id="diag"></canvas>
+</section>
+
+<div id="tour" class="glass">
+  <div id="tour-t"></div><div id="tour-d"></div>
+  <div class="fila"><button class="btn" id="tour-ant">← Anterior</button><button class="btn princ" id="tour-sig">Siguiente →</button><button class="btn" id="tour-x">Salir</button></div>
+  <div id="tour-barra"></div>
+</div>
+
+<div id="modal"><div class="caja">
+  <button id="modal-x" aria-label="Cerrar">×</button>
+  <h2>Qué estás viendo</h2>
+  <p>Una maqueta 3D de una <b>propuesta ciudadana</b> para los 6 cruces con semáforo de la carretera de acceso norte de Tequisquiapan (MEX-120), hecha con datos públicos. <b>No es un proyecto oficial</b> ni de ninguna dependencia, y no sustituye una medición en campo.</p>
+  <h3>Cómo funciona la propuesta (el flujo)</h3>
+  <ol>
+    <li><b>Detectar.</b> Lazos en el pavimento y cámaras en los postes cuentan autos, ven la fila y saben si la calle lateral está vacía.</li>
+    <li><b>Decidir.</b> Cada controlador local sigue un plan de tiempos (ciclo, verdes, amarillos) y lo adapta: salta una fase lateral sin demanda y termina antes si la fila se vacía.</li>
+    <li><b>Coordinar.</b> Los seis comparten un reloj y un ciclo común, con desfases elegidos para que un pelotón encuentre verdes (onda verde). El cruce 3 hace de reloj maestro.</li>
+    <li><b>Priorizar.</b> El botón peatonal registra una llamada y abre el avance dentro de la fase lateral. Una ambulancia avisa por la red y cada cruce abre el verde de la carretera antes de que llegue.</li>
+    <li><b>Medir.</b> Los mismos lazos guardan conteos, y con ellos se puede escoger el plan (entre semana, fin de semana, feria) y comprobar si funcionó.</li>
+  </ol>
+  <h3>Qué sale del estudio y qué es ilustración</h3>
+  <p><span class="chip e">ESTUDIO</span> Ciclo, verdes, amarillos, todo-rojo y desfases de cada cruce y escenario (<code>calculo/calculo.py</code>), distancias entre cruces, demanda por escenario, tiempos peatonales.</p>
+  <p><span class="chip i">ILUSTRACIÓN</span> Lazos, cámaras, mensajes entre controladores, botón, ambulancia, el puente (su ubicación es aproximada), edificios y árboles, y los números de la tabla «Referencia contra propuesta». Los autos siguen un modelo sencillo de seguimiento (IDM) y no están calibrados.</p>
+  <h3>Lo que no hace la maqueta</h3>
+  <p>No hay vueltas a la izquierda ni a la derecha, ni cambio de carril. La referencia («sin coordinar») usa los mismos tiempos con desfases al azar: no es el estado actual de los semáforos, que no se ha medido. Las cabezas de los dos sentidos no se escalonan: quien no alcanza a cruzar completo espera en el refugio al siguiente avance.</p>
+  <h3>Dudas abiertas</h3>
+  <p>Quién autoriza cambiar los tiempos (el tramo es federal), cuántos carriles tiene cada conector del entronque, si hoy hay flechas de izquierda y refugio en el camellón, y quién usa realmente el puente.</p>
+  <p style="margin-top:12px"><a href="../estudio/">Leer el estudio completo →</a> · <a href="https://github.com/AlexBreu/tequisquiapan-semaforos">Código y datos</a></p>
+</div></div>
+
+<script src="dist/app.js"></script>
+</body>
+</html>

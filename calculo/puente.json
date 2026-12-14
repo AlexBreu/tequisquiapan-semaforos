@@ -1,0 +1,204 @@
+{
+ "rampas": [
+  {
+   "h": 6.0,
+   "pendiente": "5 %",
+   "rampa_m": 128,
+   "recorrido_m": 336,
+   "t_norma_s": 420,
+   "t_adulto_s": 305
+  },
+  {
+   "h": 6.0,
+   "pendiente": "6 %",
+   "rampa_m": 106,
+   "recorrido_m": 293,
+   "t_norma_s": 366,
+   "t_adulto_s": 266
+  },
+  {
+   "h": 6.0,
+   "pendiente": "8.33 %",
+   "rampa_m": 76,
+   "recorrido_m": 234,
+   "t_norma_s": 292,
+   "t_adulto_s": 213
+  },
+  {
+   "h": 7.0,
+   "pendiente": "5 %",
+   "rampa_m": 149,
+   "recorrido_m": 379,
+   "t_norma_s": 474,
+   "t_adulto_s": 345
+  },
+  {
+   "h": 7.0,
+   "pendiente": "6 %",
+   "rampa_m": 124,
+   "recorrido_m": 329,
+   "t_norma_s": 412,
+   "t_adulto_s": 299
+  },
+  {
+   "h": 7.0,
+   "pendiente": "8.33 %",
+   "rampa_m": 90,
+   "recorrido_m": 261,
+   "t_norma_s": 326,
+   "t_adulto_s": 237
+  }
+ ],
+ "a_nivel": {
+  "semana": {
+   "espera_media_s": 18.5,
+   "espera_max_escalonada_s": 50.9,
+   "espera_max_sin_escalonar_s": 101.9,
+   "cruzar_s": 22,
+   "t_total_medio_s": 40,
+   "t_total_peor_s": 124
+  },
+  "finde": {
+   "espera_media_s": 22.5,
+   "espera_max_escalonada_s": 60.0,
+   "espera_max_sin_escalonar_s": 120.0,
+   "cruzar_s": 22,
+   "t_total_medio_s": 44,
+   "t_total_peor_s": 142
+  },
+  "feria": {
+   "espera_media_s": 20.0,
+   "espera_max_escalonada_s": 60.0,
+   "espera_max_sin_escalonar_s": 120.0,
+   "cruzar_s": 22,
+   "t_total_medio_s": 42,
+   "t_total_peor_s": 142
+  }
+ },
+ "opcion_cruce_aparte": {
+  "d30": {
+   "semana": {
+    "cola_cruce2_m": 65.0,
+    "la_cola_rebasa": true
+   },
+   "finde": {
+    "cola_cruce2_m": 110.0,
+    "la_cola_rebasa": true
+   },
+   "feria": {
+    "cola_cruce2_m": 584.0,
+    "la_cola_rebasa": true
+   }
+  },
+  "d45": {
+   "semana": {
+    "cola_cruce2_m": 65.0,
+    "la_cola_rebasa": true
+   },
+   "finde": {
+    "cola_cruce2_m": 110.0,
+    "la_cola_rebasa": true
+   },
+   "feria": {
+    "cola_cruce2_m": 584.0,
+    "la_cola_rebasa": true
+   }
+  },
+  "d60": {
+   "semana": {
+    "cola_cruce2_m": 65.0,
+    "la_cola_rebasa": true
+   },
+   "finde": {
+    "cola_cruce2_m": 110.0,
+    "la_cola_rebasa": true
+   },
+   "feria": {
+    "cola_cruce2_m": 584.0,
+    "la_cola_rebasa": true
+   }
+  }
+ },
+ "opcion_en_cruce2": {
+  "semana": {
+   "ciclo_sin": 65,
+   "ciclo_dos": 70,
+   "ciclo_una": 85,
+   "Xpeor_sin": 0.796,
+   "Xpeor_dos": 0.718,
+   "Xpeor_una": 0.681,
+   "cola_cruce2_sin": 62.0,
+   "cola_cruce2_dos": 65.0,
+   "cola_cruce2_una": 89.0,
+   "cola_cruce3_sin": 62.0,
+   "cola_cruce3_dos": 65.0,
+   "cola_cruce3_una": 89.0,
+   "g_ped": 17.0,
+   "Xm_cruce2_dos": 0.552
+  },
+  "finde": {
+   "ciclo_sin": 80,
+   "ciclo_dos": 80,
+   "ciclo_una": 90,
+   "Xpeor_sin": 0.885,
+   "Xpeor_dos": 0.885,
+   "Xpeor_una": 0.914,
+   "cola_cruce2_sin": 109.0,
+   "cola_cruce2_dos": 110.0,
+   "cola_cruce2_una": 147.0,
+   "cola_cruce3_sin": 109.0,
+   "cola_cruce3_dos": 110.0,
+   "cola_cruce3_una": 147.0,
+   "g_ped": 17.0,
+   "Xm_cruce2_dos": 0.735
+  },
+  "feria": {
+   "ciclo_sin": 120,
+   "ciclo_dos": 90,
+   "ciclo_una": 95,
+   "Xpeor_sin": 1.091,
+   "Xpeor_dos": 1.193,
+   "Xpeor_una": 1.259,
+   "cola_cruce2_sin": 287.0,
+   "cola_cruce2_dos": 584.0,
+   "cola_cruce2_una": 700.0,
+   "cola_cruce3_sin": 287.0,
+   "cola_cruce3_dos": 584.0,
+   "cola_cruce3_una": 700.0,
+   "g_ped": 17.0,
+   "Xm_cruce2_dos": 1.185
+  }
+ },
+ "razon_tiempo_puente_nivel": {
+  "5 %|semana": 7.6,
+  "5 %|finde": 6.9,
+  "5 %|feria": 7.3,
+  "6 %|semana": 6.7,
+  "6 %|finde": 6.0,
+  "6 %|feria": 6.3,
+  "8.33 %|semana": 5.3,
+  "8.33 %|finde": 4.8,
+  "8.33 %|feria": 5.1
+ },
+ "bloqueo_por_llamada_s": 23.6,
+ "llamadas": {
+  "10": {
+   "porcentaje_rojo": 6.6,
+   "X_semana": 0.59,
+   "X_finde": 0.79,
+   "X_feria": 1.27
+  },
+  "20": {
+   "porcentaje_rojo": 13.1,
+   "X_semana": 0.64,
+   "X_finde": 0.85,
+   "X_feria": 1.36
+  },
+  "40": {
+   "porcentaje_rojo": 26.2,
+   "X_semana": 0.75,
+   "X_finde": 1.0,
+   "X_feria": 1.61
+  }
+ }
+}

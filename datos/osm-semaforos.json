@@ -1,0 +1,147 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.11 87bfad18",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-14T19:05:28Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "node",
+  "id": 1205699878,
+  "lat": 20.5186450,
+  "lon": -99.8979605,
+  "tags": {
+    "highway": "traffic_signals"
+  }
+},
+{
+  "type": "node",
+  "id": 1205699931,
+  "lat": 20.5268138,
+  "lon": -99.8990609,
+  "tags": {
+    "highway": "traffic_signals"
+  }
+},
+{
+  "type": "node",
+  "id": 1205700015,
+  "lat": 20.5186167,
+  "lon": -99.8978633,
+  "tags": {
+    "highway": "traffic_signals"
+  }
+},
+{
+  "type": "node",
+  "id": 1205700048,
+  "lat": 20.5295134,
+  "lon": -99.8996899,
+  "tags": {
+    "highway": "traffic_signals"
+  }
+},
+{
+  "type": "node",
+  "id": 2148234579,
+  "lat": 20.5295307,
+  "lon": -99.8995120,
+  "tags": {
+    "highway": "traffic_signals"
+  }
+},
+{
+  "type": "node",
+  "id": 2148234580,
+  "lat": 20.5297348,
+  "lon": -99.8995523,
+  "tags": {
+    "highway": "traffic_signals"
+  }
+},
+{
+  "type": "node",
+  "id": 2148234581,
+  "lat": 20.5297219,
+  "lon": -99.8997254,
+  "tags": {
+    "highway": "traffic_signals"
+  }
+},
+{
+  "type": "node",
+  "id": 3259088447,
+  "lat": 20.5215231,
+  "lon": -99.8982514,
+  "tags": {
+    "highway": "traffic_signals"
+  }
+},
+{
+  "type": "node",
+  "id": 3259088448,
+  "lat": 20.5214670,
+  "lon": -99.8981175,
+  "tags": {
+    "highway": "traffic_signals"
+  }
+},
+{
+  "type": "node",
+  "id": 3259089263,
+  "lat": 20.5225409,
+  "lon": -99.8982998,
+  "tags": {
+    "highway": "traffic_signals"
+  }
+},
+{
+  "type": "node",
+  "id": 3259089338,
+  "lat": 20.5244916,
+  "lon": -99.8987970,
+  "tags": {
+    "highway": "traffic_signals"
+  }
+},
+{
+  "type": "node",
+  "id": 3259089339,
+  "lat": 20.5245108,
+  "lon": -99.8986471,
+  "tags": {
+    "highway": "traffic_signals"
+  }
+},
+{
+  "type": "node",
+  "id": 3259089666,
+  "lat": 20.5264907,
+  "lon": -99.8991384,
+  "tags": {
+    "highway": "traffic_signals"
+  }
+},
+{
+  "type": "node",
+  "id": 3259089667,
+  "lat": 20.5265128,
+  "lon": -99.8990016,
+  "tags": {
+    "highway": "traffic_signals"
+  }
+},
+{
+  "type": "node",
+  "id": 4191087992,
+  "lat": 20.5225384,
+  "lon": -99.8984392,
+  "tags": {
+    "highway": "traffic_signals"
+  }
+}
+
+  ]
+}

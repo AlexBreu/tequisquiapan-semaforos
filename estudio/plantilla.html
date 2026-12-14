@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Semáforos del acceso norte de Tequisquiapan</title>
+<meta name="claude:search" content="Propuesta técnica en español para retemporizar, coordinar y dar prioridad a emergencias en seis cruces semaforizados de la carretera de acceso norte de Tequisquiapan, Querétaro. Incluye datos públicos de tránsito, turismo y leyes, un cálculo por escenarios con selector, diagramas espacio-tiempo, plan por fases y lista de datos por medir. Parece un informe de ingeniería de tránsito para una reunión con la autoridad.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Plan: informe técnico de tránsito. Papel gris frío, tinta azul marino, acento azul señal.
+   Verde, ámbar y rojo se reservan para estados (holgado, ajustado, saturado), nunca como decoración.
+   Maqueta: columna de lectura de 860 px, tablas anchas con scroll propio, diagramas a ancho completo. */
+:root{
+  --paper:#f3f5f7; --card:#ffffff; --ink:#142230; --muted:#51606f; --line:#d5dbe1; --accent:#1c4f8c; --accent-soft:#e3edf8;
+  --ok:#1b7a4b; --ok-bg:#e0f2e8; --warn:#9a6200; --warn-bg:#fbefd2; --bad:#b3261e; --bad-bg:#fbe3e0;
+  --f-display:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --paper:#0f1822; --card:#16222f; --ink:#e6ecf2; --muted:#9fb0c1; --line:#2b3b4d; --accent:#7fb2ee; --accent-soft:#1b2d44;
+  --ok:#5fd09a; --ok-bg:#12372a; --warn:#f0bf5e; --warn-bg:#3b2d10; --bad:#ff8b82; --bad-bg:#431a18; color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --paper:#0f1822; --card:#16222f; --ink:#e6ecf2; --muted:#9fb0c1; --line:#2b3b4d; --accent:#7fb2ee; --accent-soft:#1b2d44;
+  --ok:#5fd09a; --ok-bg:#12372a; --warn:#f0bf5e; --warn-bg:#3b2d10; --bad:#ff8b82; --bad-bg:#431a18; color-scheme:dark;}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 16px/1.6 var(--f-body);-webkit-text-size-adjust:100%}
+.wrap{max-width:900px;margin:0 auto;padding:0 20px}
+header.top{border-bottom:3px solid var(--accent);background:var(--card)}
+header.top .wrap{padding-top:36px;padding-bottom:28px}
+.kicker{font:600 13px/1 var(--f-display);letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin:0 0 12px}
+h1{font:700 clamp(34px,6vw,54px)/1.02 var(--f-display);margin:0 0 14px;text-wrap:balance}
+.sub{font-size:18px;color:var(--muted);margin:0 0 18px;max-width:62ch}
+.meta{font:400 13px/1.5 var(--f-mono);color:var(--muted);margin:0}
+h2{font:700 30px/1.1 var(--f-display);margin:0 0 8px;text-wrap:balance}
+h2 .n{font-family:var(--f-mono);font-size:14px;color:var(--accent);margin-right:10px;font-weight:500;vertical-align:middle}
+h3{font:600 20px/1.2 var(--f-display);margin:26px 0 8px;text-wrap:balance}
+section{padding:42px 0 6px;border-top:1px solid var(--line)}
+section:first-of-type{border-top:0}
+p{margin:0 0 14px;max-width:70ch}
+ul,ol{margin:0 0 14px;padding-left:22px;max-width:70ch}
+li{margin-bottom:6px}
+a{color:var(--accent)}
+strong{font-weight:600}
+code,.mono{font-family:var(--f-mono);font-size:.9em}
+.lead{font-size:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:18px 20px;margin:0 0 18px}
+.card h3:first-child{margin-top:0}
+.aviso{border-left:4px solid var(--warn);background:var(--warn-bg);padding:12px 16px;margin:0 0 18px;border-radius:0 6px 6px 0}
+.aviso p:last-child{margin-bottom:0}
+.dato{border-left:4px solid var(--accent);background:var(--accent-soft);padding:12px 16px;margin:0 0 18px;border-radius:0 6px 6px 0}
+.dato p:last-child{margin-bottom:0}
+.tag{display:inline-block;font:500 11px/1 var(--f-mono);padding:3px 6px;border-radius:3px;border:1px solid var(--line);margin-right:6px;white-space:nowrap;vertical-align:1px}
+.tag.d{background:var(--ok-bg);color:var(--ok);border-color:transparent}
+.tag.n{background:var(--accent-soft);color:var(--accent);border-color:transparent}
+.tag.p{background:var(--card);color:var(--muted)}
+.tag.s{background:var(--warn-bg);color:var(--warn);border-color:transparent}
+.tablewrap{overflow-x:auto;margin:0 0 18px;border:1px solid var(--line);border-radius:6px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 12px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+th{font:600 13px/1.2 var(--f-display);letter-spacing:.04em;text-transform:uppercase;color:var(--muted);background:var(--paper);white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font:600 12px/1.5 var(--f-display);letter-spacing:.05em;text-transform:uppercase}
+.pill.ok{background:var(--ok-bg);color:var(--ok)} .pill.warn{background:var(--warn-bg);color:var(--warn)} .pill.bad{background:var(--bad-bg);color:var(--bad)}
+.pedir{counter-reset:p;list-style:none;padding:0;margin:0 0 18px;display:grid;gap:10px;max-width:none}
+.pedir li{counter-increment:p;display:grid;grid-template-columns:34px 1fr;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px 16px;margin:0}
+.pedir li::before{content:counter(p);font:700 22px/1 var(--f-display);color:var(--accent);padding-top:3px}
+.hall{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));margin:0 0 18px}
+.hall .card{margin:0}
+.hall .big{font:700 34px/1 var(--f-display);color:var(--accent);margin:0 0 6px;font-variant-numeric:tabular-nums}
+.hall p{font-size:14.5px;margin:0}
+.ctrl{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));margin:0 0 16px}
+.ctrl fieldset{border:1px solid var(--line);border-radius:6px;background:var(--card);padding:10px 12px 12px;margin:0;min-width:0}
+.ctrl legend{font:600 13px/1 var(--f-display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:0 6px}
+.seg{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.seg label{display:flex;gap:9px;align-items:flex-start;padding:7px 10px;border:1px solid var(--line);border-radius:5px;cursor:pointer;font-size:14px;line-height:1.35}
+.seg input{margin-top:3px;accent-color:var(--accent)}
+.seg label:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.seg label:focus-within{outline:2px solid var(--accent);outline-offset:1px}
+.seg small{display:block;color:var(--muted);font-size:12.5px}
+.tiles{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin:0 0 16px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px 14px}
+.tile .k{font:600 12px/1.2 var(--f-display);letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
+.tile .v{font:700 32px/1 var(--f-display);font-variant-numeric:tabular-nums;margin:0 0 6px}
+.tile .v small{font:500 15px var(--f-body);color:var(--muted)}
+.tile .d{font-size:12.5px;color:var(--muted);margin:0;line-height:1.35}
+.fig{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px;margin:0 0 18px}
+.fig svg{display:block;width:100%;height:auto}
+.fig figcaption{font-size:13px;color:var(--muted);margin:8px 4px 0;max-width:80ch}
+svg text{font-family:var(--f-body);fill:var(--ink)}
+svg .mut{fill:var(--muted)}
+.leg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--muted);margin:6px 4px 0}
+.leg i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.dos{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+details{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px 16px;margin:0 0 12px}
+summary{cursor:pointer;font:600 17px/1.3 var(--f-display);padding:4px 0}
+summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+details[open] summary{margin-bottom:8px}
+footer{margin-top:50px;padding:26px 0 50px;border-top:3px solid var(--accent);background:var(--card);font-size:14px;color:var(--muted)}
+footer p{max-width:80ch}
+nav.idx{display:flex;flex-wrap:wrap;gap:6px 16px;margin:20px 0 0;font:500 14px var(--f-display);letter-spacing:.03em}
+nav.idx a{text-decoration:none;color:var(--accent)}
+nav.idx a:hover{text-decoration:underline}
+@media (max-width:560px){.wrap{padding:0 16px} h2{font-size:26px} .tile .v{font-size:28px}}
+@media print{
+  :root,:root:not([data-theme="light"]),:root[data-theme="dark"]{--paper:#fff;--card:#fff;--ink:#000;--muted:#333;--line:#bbb;--accent:#1c4f8c;--accent-soft:#e8eef6;--ok:#1b7a4b;--ok-bg:#e0f2e8;--warn:#7a4c00;--warn-bg:#fbefd2;--bad:#b3261e;--bad-bg:#fbe3e0;color-scheme:light}
+  body{background:#fff;color:#000;font-size:11.5pt} header.top,footer{background:#fff}
+  section{break-inside:avoid-page;padding-top:22px} .card,.tile,.fig,.tablewrap{break-inside:avoid}
+  .ctrl,nav.idx{display:none} details{border:0;padding:0} details>*{display:block}
+  .tablewrap{overflow:visible} a{color:#000;text-decoration:none}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <p class="kicker">Propuesta de estudio y piloto</p>
+  <h1>Semáforos del acceso norte de Tequisquiapan</h1>
+  <p class="sub">Retemporización, coordinación y prioridad para emergencias en 6 cruces semaforizados de la carretera Tequisquiapan–Ezequiel Montes (MEX-120), calculados con datos públicos y supuestos declarados.</p>
+  <p class="meta">Ciudadano independiente · 14 de diciembre de 2026 · datos consultados ese día · documento de trabajo, no es un estudio firmado por un perito</p>
+  <nav class="idx" aria-label="Secciones">
+    <a href="#resumen">Resumen</a><a href="#corredor">El corredor</a><a href="#demanda">Demanda</a><a href="#ley">Ley y jurisdicción</a>
+    <a href="#calculo">Cálculo</a><a href="#peatones">Peatones</a><a href="#puente">El puente</a><a href="#emergencias">Emergencias</a><a href="#plan">Plan y costos</a><a href="#faltan">Qué falta medir</a><a href="#fuentes">Fuentes</a>
+  </nav>
+</div></header>
+
+<main class="wrap">
+
+<section id="resumen">
+  <h2><span class="n">01</span>Qué se propone y qué se pide</h2>
+  <p class="lead">En 1.23 km de la carretera de acceso norte hay 6 cruces con semáforo, 15 nodos de semáforo en el mapa. Se propone que trabajen como un solo sistema: un ciclo común, el verde repartido según la demanda de cada día, desfases para una onda verde en los dos sentidos, protección real para el peatón y, al final, prioridad para ambulancias y bomberos.</p>
+
+  <div class="hall" id="hallazgos"></div>
+  <p>Hay una <a href="https://alexbreu.github.io/tequisquiapan-semaforos/demo-3d/">maqueta 3D interactiva</a> que muestra cómo funcionaría: detección, reloj común entre controladores, botón peatonal, prioridad a ambulancias y el puente retirado.</p>
+
+  <h3>Lo que se pide, en orden</h3>
+  <ol class="pedir">
+    <li><div><strong>Una constancia de quién autoriza los cambios en estos semáforos.</strong> El tramo es de la red federal (SICT). No se encontró convenio con el municipio. Todo lo demás depende de esa respuesta.</div></li>
+    <li><div><strong>Los datos que ya tienen.</strong> Ciclo, reparto de verde, amarillo y todo-rojo de cada controlador, si están sincronizados, y cualquier aforo o reporte de siniestros del tramo. Con 7 días de aforo se reemplazan los supuestos de este documento.</div></li>
+    <li><div><strong>Un piloto de 8 semanas en los cruces 2, 3 y 4</strong> (V. Carranza, Juárez Poniente y Lucio Blanco), donde la fila se reporta peor. Costo estimado: 120 a 270 mil pesos, que son horas de ingeniería y ajuste del controlador, si este acepta planes de tiempo.</div></li>
+    <li><div><strong>Un conteo de peatones de dos días, con cuántos suben al puente de V. Carranza.</strong> Si el uso es bajo, la propuesta es abrir primero una fase peatonal a nivel con botón y refugio en el cruce 2, y solo después, con la SICT, decidir si el puente se retira (sección 07).</div></li>
+    <li><div><strong>Una mesa técnica con la SICT</strong> para el entronque con la QRO 200 y para las zonas de 80 km/h que llegan a los cruces 1 y 6.</div></li>
+  </ol>
+  <div class="aviso"><p><strong>Cómo leer las cifras.</strong> No existe medición de los tiempos actuales ni aforo dentro del tramo. Por eso este documento no promete un «porcentaje de mejora». Calcula qué ciclo y qué verdes necesita cada escenario, en qué demanda se satura el corredor y cuánto vale cada segundo de demora. Cada entrada lleva una etiqueta: <span class="tag d">DATO</span> fuente abierta, <span class="tag n">NORMA</span> valor oficial, <span class="tag p">PRÁCTICA</span> criterio internacional porque México no fija el valor, <span class="tag s">SUPUESTO</span> lo puse yo y hay que medirlo.</p></div>
+</section>
+
+<section id="corredor">
+  <h2><span class="n">02</span>El corredor según mapas y datos públicos</h2>
+  <p>La carretera Tequisquiapan–Ezequiel Montes (MEX-120; OpenStreetMap la nombra «San Juan del Río–Xilitla») corre de sur a norte con dos calzadas separadas 10.6 a 18.6 m. Las aproximaciones tienen 2 o 3 carriles, y el tercero es de vuelta a la izquierda. El límite etiquetado en el mapa es de 50 km/h en los cruces.</p>
+  <figure class="fig">
+    <svg id="svg-corredor" viewBox="0 0 860 486" role="img" aria-labelledby="t-cor"><title id="t-cor">Esquema del corredor con los 6 cruces y las distancias entre ellos</title></svg>
+    <figcaption>Distancias a lo largo del eje, de centro a centro de cruce, calculadas de la geometría de OpenStreetMap. Los anchos de cruce son estimaciones de ±3 m. El nodo de semáforo de Hacienda Grande queda 34 m al norte de Obregón y se trató como un solo cruce.</figcaption>
+  </figure>
+  <div class="tablewrap"><table id="tabla-cruces"></table></div>
+  <div class="aviso"><p><strong>Una advertencia sobre el mapa.</strong> Los semáforos están en OpenStreetMap, que es colaborativo, y casi todos se editaron por última vez en octubre de 2025. No es una verificación independiente de que existan y funcionen así. Antes de la reunión conviene una foto reciente de cada cruce.</p></div>
+  <p>Tres rasgos de la geometría pesan en el cálculo. Carranza y Juárez Poniente están a 117 m, así que la cola de uno llega al otro. En los cruces 3, 4 y 5 la calle poniente es solo de salida, de modo que entra tránsito lateral únicamente por el oriente. Y el entronque 6 son en realidad dos cruces a nivel a 23 m uno de otro, con enlaces libres a la derecha, porque la QRO 200 pasa por un puente. Además, en el cruce 1 el sentido norte tiene 2 carriles sin etiqueta de vuelta: si uno es compartido con la izquierda, la capacidad de ese cruce es menor que la calculada.</p>
+</section>
+
+<section id="demanda">
+  <h2><span class="n">03</span>Cuánto tránsito hay y cuánto puede haber</h2>
+  <div class="tablewrap"><table>
+    <tr><th>Dato</th><th class="num">Valor</th><th>Fuente y confianza</th></tr>
+    <tr><td><span class="tag d">DATO</span>Tránsito diario promedio anual (ambos sentidos)</td><td class="num">22 377 a 23 832</td><td>SICT, Datos Viales 2025 (año 2024), MEX-120, a 1.0 y 1.55 km de los semáforos. Se usa 23 000. Confianza alta, pero el aforo no está dentro del tramo.</td></tr>
+    <tr><td><span class="tag d">DATO</span>Reparto por sentido (D)</td><td class="num">0.506</td><td>SICT 2024. Casi mitad y mitad entre semana.</td></tr>
+    <tr><td><span class="tag d">DATO</span>Factor de hora pico (K')</td><td class="num">0.089 a 0.093</td><td>SICT 2024. El libro no define K'; se lee como proporción del día en la hora pico. Confianza media.</td></tr>
+    <tr><td><span class="tag d">DATO</span>Composición</td><td class="num">89 % autos</td><td>Camiones 6 a 7 %, motos 3 %, autobuses menos de 2 %.</td></tr>
+    <tr><td><span class="tag d">DATO</span>Entronque: tránsito de la QRO 200</td><td class="num">12 237</td><td>SICT 2024, km 57.40, a 0.49 km del semáforo más cercano. K' 0.076.</td></tr>
+    <tr><td><span class="tag d">DATO</span>Población y vehículos</td><td class="num">72 201 hab.<br>21 385 veh.</td><td>INEGI: Censo 2020 y registro de vehículos de motor 2023. Unos 296 vehículos por mil habitantes.</td></tr>
+    <tr><td><span class="tag d">DATO</span>Hospedaje</td><td class="num">378</td><td>Establecimientos en 2023, el mayor número del estado. Cuartos: «más de 1 200» según prensa de 2024.</td></tr>
+    <tr><td><span class="tag s">SUPUESTO</span>Hora pico entre semana, sentido mayor</td><td class="num">1 050 veh/h</td><td>23 000 × 0.09 × 0.506. Es una estimación, no un conteo.</td></tr>
+  </table></div>
+  <h3>Visitantes: lo que se sabe y lo que no</h3>
+  <p>No hay serie anual oficial reciente de visitantes a Tequisquiapan. La única cifra oficial que se pudo abrir es de 2014 (91 061 turistas con pernocta). Las cifras de eventos no coinciden entre fuentes: el Festival de Arte, Queso y Vino 2025 tenía como meta 100 000 visitantes, otras notas hablan de más de 60 000 y de 50 000 el primer fin de semana, y lo medido el primer sábado fue de unas 10 mil personas. Semana Santa se reporta con unos 50 000 visitantes y 80 % de ocupación, y la Navidad 2024 con una proyección de 32 000 turistas. Tampoco se encontró qué porcentaje llega en automóvil ni cuántas personas viajan por vehículo.</p>
+  <p>Con esa incertidumbre, los visitantes no se usan para fijar un número. Se usan para comprobar que los escenarios de fin de semana y feria son razonables:</p>
+  <div class="tablewrap"><table id="tabla-contraste"></table></div>
+  <div class="dato"><p><strong>Tres escenarios de demanda.</strong> Entre semana en hora pico (1.0 × el tránsito anual), fin de semana normal (1.3 ×) y feria o puente con éxodo del domingo (1.6 ×, con 65 % del tránsito en un solo sentido). El contraste de arriba da de +12 % a +118 % en un día de 25 000 a 50 000 visitantes, así que 1.3 y 1.6 están dentro del rango, pero son <span class="tag s">SUPUESTOS</span>. Conteos propios los sustituyen.</p></div>
+</section>
+
+<section id="ley">
+  <h2><span class="n">04</span>Qué dice la ley y quién decide</h2>
+  <div class="tablewrap"><table>
+    <tr><th>Tema</th><th>Lo que dice</th><th>Dónde</th></tr>
+    <tr><td>Quién opera los dispositivos en carretera federal</td><td>La SICT «opera la instalación, mantenimiento y actualización de los dispositivos para el control del tránsito». Se puede convenir con el municipio la regulación del tránsito urbano.</td><td>Reglamento de Tránsito en Carreteras y Puentes de Jurisdicción Federal, art. 4-A-I. Ley de Caminos, Puentes y Autotransporte Federal, arts. 5 y 25.</td></tr>
+    <tr><td>Si fuera del municipio</td><td>El municipio implementa dispositivos de control del tránsito en los centros de población de su competencia.</td><td>Constitución 115-III-g y h. LGMSV 68-XII.</td></tr>
+    <tr><td>Prioridad en la vía</td><td>Peatones primero, luego ciclistas, transporte público, mercancías y particulares. Los reglamentos deben dar uso prioritario a vehículos de emergencia.</td><td>LGMSV, art. 6.</td></tr>
+    <tr><td>Velocidad</td><td>50 km/h en avenidas primarias y en carreteras estatales urbanas. Ninguna intersección con velocidad de operación mayor a 50 km/h en cualquier acceso.</td><td>LGMSV, art. 49-III.</td></tr>
+    <tr><td>Peatones en semáforos</td><td>Velocidad de diseño 0.80 m/s. Avance peatonal de al menos 7 s. Verde peatonal = tiempo mínimo de cruce + 5 s − ámbar.</td><td>NOM-034-SCT2/SEDATU-2022 y Manual SICT-SEDATU 2023, VI.5.1.1.1.</td></tr>
+    <tr><td>Amarillo y todo-rojo</td><td>México no fija duración ni fórmula. Este cálculo usa la fórmula del ITE, con las constantes que se listan en la sección 10.</td><td>Manual SICT-SEDATU 2023 (el 3 s es solo un dato de ejemplo).</td></tr>
+    <tr><td>Emergencias en rojo</td><td>Pueden seguir con luz roja reduciendo velocidad y con señales luminosas o audibles. No hay norma mexicana de preempción de semáforos.</td><td>Reglamento federal arts. 118 y 165-167. Reglamento de Tequisquiapan arts. 50 y 53.</td></tr>
+  </table></div>
+  <div class="aviso">
+    <p><strong>Quién autoriza el cambio de tiempos: sin confirmar.</strong> El libro Datos Viales 2025 clasifica la MEX-120 como red federal libre. Una nota de 2013 describe el tramo como federal y «bajo control del municipio en materia de seguridad», y en 2026 la SICT rehabilita la carretera «en coordinación» con el municipio. No se encontró convenio de transferencia ni documento que diga quién instaló o mantiene los semáforos. El reglamento interior municipal le da a Ingeniería Vial los dispositivos de control, pero en vialidades municipales. La solicitud 1 de este documento existe para cerrar esa pregunta.</p>
+    <p>Hay además una discrepancia que el plan resuelve: el reglamento municipal fija 80 km/h por omisión en vías primarias y la LGMSV limita a 50 km/h los accesos a intersecciones. En los cruces 1 y 6 la señalización de 80 km/h termina entre 34 y 84 m antes del alto, y por eso ahí el amarillo sube de 3.3 a 4.6 s. Alargar la zona de 50 km/h devuelve el amarillo a 3.3 s.</p>
+  </div>
+</section>
+
+<section id="calculo">
+  <h2><span class="n">05</span>Cálculo por escenario</h2>
+  <h3>Los tres escenarios de un vistazo</h3>
+  <p>Entrada lateral media y peatón en dos etapas con refugio. El sentido pico es el norte, que es la convención de este cálculo: la salida del domingo. Entre semana puede ser otro.</p>
+  <div class="tablewrap"><table id="tabla-esc"></table></div>
+  <h3>Explora un escenario</h3>
+  <p>Elige un escenario y mira qué ciclo, qué verdes y qué colas salen. El modelo usa dos fases por cruce (carretera y calle lateral), vueltas a la izquierda permitidas, el mínimo peatonal de la norma y la demora del HCM. El cruce 6 lleva dos fases laterales. Todo sale del guion de cálculo, que se puede repetir.</p>
+  <div class="ctrl">
+    <fieldset><legend>Demanda</legend><div class="seg" id="c-esc"></div></fieldset>
+    <fieldset><legend>Entrada por calles laterales</legend><div class="seg" id="c-lat"></div></fieldset>
+    <fieldset><legend>Peatón</legend><div class="seg" id="c-ped"></div></fieldset>
+  </div>
+
+  <div class="tiles" id="tiles"></div>
+  <div class="tablewrap"><table id="tabla-calculo"></table></div>
+
+  <h3>Colas contra el espacio que hay</h3>
+  <figure class="fig">
+    <svg id="svg-colas" viewBox="0 0 860 250" role="img" aria-labelledby="t-col"><title id="t-col">Cola máxima en cada cruce comparada con la distancia al cruce anterior</title></svg>
+    <figcaption>Cola del 95 % en el sentido pico (hacia el norte), en metros con 7 m por vehículo y 2 carriles de paso, contra la distancia al cruce anterior, que es el espacio donde cabe. Si la barra rebasa la marca, la cola bloquea al cruce de atrás. El cruce 1 no tiene cruce de atrás en el tramo.</figcaption>
+  </figure>
+
+  <h3>Vueltas a la izquierda</h3>
+  <p>El cálculo supone que 8 % de cada aproximación da vuelta a la izquierda y que lo hace con el verde de la carretera, esperando una brecha en el flujo contrario. La alternativa es una fase protegida (flecha), que agrega una tercera fase. Si hoy los controladores ya trabajan con tres fases, el margen de las tablas anteriores no existe.</p>
+  <div class="tablewrap"><table id="tabla-izq"></table></div>
+  <div class="aviso"><p><strong>Esto no es una recomendación de dejar las izquierdas permitidas.</strong> Que el volumen alcance no dice si es seguro cruzar frente a dos carriles de paso a 50 km/h. Esa decisión depende de la visibilidad, de los siniestros de ese movimiento y de la regla de cada cruce. Falta saber cuántas fases tiene hoy cada controlador.</p></div>
+  <h3>El entronque con la QRO 200</h3>
+  <p>Son dos cruces a nivel a 23 m uno de otro. Cada conector recibe unos 280 veh/h entre semana (supuesto) y el mapa le dibuja 2 carriles de entrada. La tabla da la saturación máxima del corredor en tres casos. Si los dos conectores necesitan verde por separado, el entronque es el cruce más cargado. Si pueden correr juntos, baja. Y si cada conector tuviera un solo carril de entrada, el entronque se satura el fin de semana:</p>
+  <div class="tablewrap"><table id="tabla-c6"></table></div>
+
+  <h3>Onda verde</h3>
+  <p>Con el ciclo común, el desfase de cada cruce se busca para que un vehículo a 45 km/h pierda lo menos posible en rojo, ponderando los dos sentidos por su volumen. En el diagrama, cada línea es un vehículo; las verdes pasan los 6 cruces sin parar. Se calcula sin colas, así que es el mejor caso.</p>
+  <div class="ctrl" style="grid-template-columns:repeat(auto-fit,minmax(200px,max-content))">
+    <fieldset><legend>Sentido</legend><div class="seg" id="c-sen" style="flex-direction:row"></div></fieldset>
+  </div>
+  <figure class="fig">
+    <svg id="svg-onda" viewBox="0 0 860 400" role="img" aria-labelledby="t-on"><title id="t-on">Diagrama espacio-tiempo de la onda verde</title></svg>
+    <div class="leg"><span><i style="background:var(--ok)"></i>verde de la carretera</span><span><i style="background:var(--bad);opacity:.45"></i>rojo para la carretera</span><span><i style="background:var(--accent)"></i>vehículo que pasa sin parar</span><span><i style="background:var(--muted);opacity:.5"></i>vehículo que espera en algún cruce</span></div>
+    <figcaption id="cap-onda"></figcaption>
+  </figure>
+  <div class="aviso"><p><strong>Qué no es esta comparación.</strong> La cifra de «desfases al azar» es una referencia para ilustrar el cálculo: lo que pasaría si los 6 semáforos corrieran sin relación entre sí. No es el estado actual, que no se ha medido. Los estudios antes y después de Texas (1992 y 1995) midieron 25 a 30 % menos demora y 12 a 14 % menos paradas, y el resumen de la FHWA da 15 a 40 % de demora. Esos programas incluían cambio de equipo, y el beneficio se queda en el extremo bajo si los tiempos actuales ya son razonables.</p></div>
+
+  <h3>Dónde está la saturación</h3>
+  <p>La pregunta que no depende de los tiempos actuales es otra: ¿a partir de qué volumen no hay plan de tiempo fijo que alcance? Con la entrada lateral media, el corredor se satura cerca de 1 600 a 1 700 veh/h en el sentido pico, con o sin protección peatonal. El límite lo pone el entronque 6. Lo que más lo mueve es una fase protegida de izquierda:</p>
+  <figure class="fig">
+    <svg id="svg-umbral" viewBox="0 0 860 340" role="img" aria-labelledby="t-umb"><title id="t-umb">Volumen en el sentido pico a partir del cual se satura el corredor, según la protección al peatón</title></svg>
+    <figcaption>Volumen del sentido pico (veh/h) hasta el que existe un ciclo común de 120 s o menos con grado de saturación menor a 0.95 en los 6 cruces. Las líneas verticales son los tres escenarios. Salvo que se indique, el entronque tiene dos fases laterales y las izquierdas son permitidas.</figcaption>
+  </figure>
+  <h3>Si hoy los tiempos fueran otros</h3>
+  <p>La tabla siguiente sirve para la reunión: con un cronómetro se mide el ciclo y qué parte del verde recibe la carretera, y se lee directamente la demora media por vehículo y el grado de saturación. Es la manera de saber en qué punto está hoy cada cruce.</p>
+  <div class="ctrl" style="grid-template-columns:repeat(auto-fit,minmax(200px,max-content))"><fieldset><legend>Escenario de la tabla</legend><div class="seg" id="c-esc2" style="flex-direction:row"></div></fieldset></div>
+  <div class="tablewrap"><table id="tabla-donde"></table></div>
+  <h3>La fila que se reporta entre semana: cuatro explicaciones posibles</h3>
+  <p>Con la demanda entre semana el modelo da grados de saturación de 0.55 a 0.56 en los cruces 1 a 5, así que no explica por sí solo una fila larga a diario. Hay cuatro hipótesis, y una hora de medición las separa:</p>
+  <ol>
+    <li><strong>El reparto actual del verde es malo.</strong> La tabla de arriba lo muestra: con 40 % del verde para la carretera y ciclo de 60 a 120 s, la saturación llega a 0.87 o más aun entre semana. Se confirma si el cronómetro da menos de 45 % de verde para la carretera.</li>
+    <li><strong>Los controladores ya usan fase protegida de izquierda.</strong> Con tres fases, el modelo da un ciclo de 80 s y se acerca a la saturación entre semana. Se confirma contando las fases del controlador.</li>
+    <li><strong>Hay fricción que el modelo no tiene.</strong> Vueltas que bloquean el carril, peatones cruzando sin fase protegida (no hay cruces peatonales marcados), descenso de pasajeros, o la cola de un cruce que bloquea al de 117 m. Se confirma si, con 55 % o más de verde, sigue habiendo fila.</li>
+    <li><strong>La hora pico real es mayor que el promedio anual.</strong> El aforo está a más de un kilómetro de los semáforos y es de todo el año. Se confirma contando 15 minutos en hora pico.</li>
+  </ol>
+</section>
+
+<section id="peatones">
+  <h2><span class="n">06</span>Peatones: la restricción que más pesa</h2>
+  <p>La jerarquía legal pone al peatón primero, y hoy ningún semáforo del tramo tiene paso peatonal marcado en el mapa ni banquetas etiquetadas sobre la MEX-120. En el mapa solo hay un paso peatonal a nivel, 113 m al sur del entronque, y no aparece el puente peatonal junto al cruce 2 (sección 07). Cruzar de una acera a otra mide entre 19 y 27 m, y a 0.80 m/s eso son de 24 a 34 s solo de caminata, más 7 s de avance.</p>
+  <div class="tablewrap"><table id="tabla-peaton"></table></div>
+  <div class="dos">
+    <div class="card"><h3>Cruce completo en una etapa</h3><p>Funciona sin obras. Obliga a un verde peatonal de 26 a 34 s y empuja el ciclo a 85 s o más. El peatón espera hasta casi un minuto. El fin de semana el ciclo llega a 90 s y la cola del cruce 3 rebasa los 117 m que lo separan del cruce 2.</p></div>
+    <div class="card"><h3>Cruce en dos etapas con refugio</h3><p>Reduce a la mitad el verde que hay que reservar. Cada calzada ya tiene su propio cabezal, así que en principio se pueden escalonar los dos tiempos para que el peatón no espere un segundo ciclo en el camellón. El escalonamiento no está modelado y hay que verificarlo con ingeniería. Requiere que exista o se construya un refugio: el camellón no está etiquetado en el mapa y es lo primero que hay que ir a ver.</p></div>
+  </div>
+  <div class="dato"><p>Sin escalonar, la espera máxima de un peatón en dos etapas sube al doble (102 s entre semana, 120 s el fin de semana) y deja de ser viable. La espera «escalonada» de este documento (51 s como máximo) supone un desfase entre los avances peatonales de las dos mitades del cruce; ese desfase es un <span class="tag s">SUPUESTO</span> de diseño que hay que resolver con el controlador. El modelo usa un tope de 60 s de espera peatonal, que es un <span class="tag s">SUPUESTO</span>, y le da a la calle lateral al menos el verde que ese tope exige. Con ese tope, proteger al peatón baja el umbral de saturación de 1 700 a 1 600 veh/h: casi nada. Lo que sí cambia es el ciclo (70 s contra 85 s entre semana) y, el fin de semana, la cola del cruce 3: con cruce completo llega a 147 m y rebasa los 117 m, con dos etapas queda en 110 m.</p></div>
+</section>
+
+<section id="puente">
+  <h2><span class="n">07</span>El puente peatonal junto al cruce 2</h2>
+  <div class="aviso"><p><strong>Qué es dato y qué es testimonio.</strong> Hay un puente peatonal junto al cruce de V. Carranza con Av. L. Cárdenas, a pocas decenas de metros al sur del semáforo. Lo reportó el autor con una imagen de un mapa que no es OpenStreetMap (OSM no lo tiene dibujado), así que su ubicación exacta, su altura y sus rampas están <span class="tag s">POR CONFIRMAR</span> con una foto o una visita. «Pocos lo usan» es un testimonio, sin conteo. «Caminar 500 m en lugar de 50» es una estimación del autor; el cálculo de abajo da otra cifra.</p></div>
+
+  <h3>Cuánto rodeo exige un puente accesible</h3>
+  <p>Para pasar sobre la carretera hay que subir 6 a 7 m: 5.5 m de gálibo preferible (Manual de Proyecto Geométrico de Carreteras, SCT 2018) más la estructura, que es un <span class="tag s">SUPUESTO</span>. La NOM-004-SEDATU-2023 (§8.1.6) pide rampas de 5 % (hasta 6 %) con descansos de 1.50 m cada 20 m como máximo; el estándar ADA permite 8.33 %. A eso se suman unos 24 m de caminata del cruce al pie de cada rampa y 33 m de tablero (<span class="tag s">SUPUESTOS</span>).</p>
+  <div class="tablewrap"><table id="tabla-rodeo"></table></div>
+  <p id="lectura-rodeo"></p>
+
+  <h3>Qué dice la evidencia sobre el uso</h3>
+  <ul class="lista">
+    <li><span class="tag d">DATO</span> En cinco puentes del centro de Ankara el uso observado fue de 6 % a 63 % (Räsänen y otros, 2007). Los mejores predictores fueron la costumbre, percibirlo seguro y que ahorre tiempo.</li>
+    <li><span class="tag d">DATO</span> En la Ciudad de México, 50.5 % de 813 peatones encuestados no usa los puentes; los motivos más citados son el esfuerzo (30.7 %), poder cruzar por la calle (25.7 %) y la inseguridad (24.8 %) (Hidalgo-Solórzano y otros, 2010).</li>
+    <li><span class="tag d">DATO</span> En Pune y Erode (India), entre 85 % y 95 % de los peatones sigue cruzando a nivel aunque haya puente (ITDP). En un cruce de Mumbai, 30 % usó el puente, que tardaba unos 75 s más (Patra y otros, 2019).</li>
+    <li><strong>En contra.</strong> La tabla de la FHWA (2018) asigna a un paso elevado una reducción de 86 % de los choques de peatones, pero <em>suponiendo que se use</em>. Es un argumento para medir el uso, no para quitarlo sin medir.</li>
+    <li>No encontré un estudio mexicano de uso fuera de la Ciudad de México. Por eso la propuesta pide un conteo antes de decidir.</li>
+  </ul>
+
+  <h3>Qué dice la ley</h3>
+  <div class="tablewrap"><table>
+    <tr><th>Norma</th><th>Qué dice</th><th>Alcance y límites</th></tr>
+    <tr><td>NOM-004-SEDATU-2023, §8.1.6</td><td>«En vías con intersecciones controladas por semáforos se deben implementar pasos peatonales a nivel, por lo que no se deben construir pasos a desnivel.» Pone el puente con rampas en cuarto lugar de prioridad.</td><td>Dice «construir», no «retirar». Su objeto son las «calles urbanas de jurisdicción federal, estatal y municipal»; queda abierto si ese tramo de la MEX-120 cuenta como calle.</td></tr>
+    <tr><td>Ley General de Movilidad y Seguridad Vial, arts. 6, 4 fr. IV y 35 fr. I</td><td>El peatón está en primer lugar de la jerarquía; diseño universal; «se procurará evitar la construcción de pasos elevados o subterráneos cuando haya la posibilidad de adecuar el diseño para hacer el cruce peatonal».</td><td>«Se procurará»: no es absoluto.</td></tr>
+    <tr><td>Ley General para la Inclusión de las Personas con Discapacidad, arts. 16 y 17</td><td>Accesibilidad universal obligatoria en infraestructura y espacios públicos, con adaptación progresiva.</td><td>Un puente con escaleras o sin elevador no es accesible.</td></tr>
+    <tr><td>Manual de señalización 2023 (SICT-SEDATU), §VI.5 y VI.6</td><td>El botón peatonal se instala «en coordinación con las fases» de los demás semáforos, con aviso luminoso y audible.</td><td>No dice nada de puentes.</td></tr>
+  </table></div>
+  <p>Precedentes con fuente abierta: la Ciudad de México retiró 9 puentes peatonales entre 2016 y 2022 (Publimetro, 2022) y Torreón retiró uno en julio de 2026 (Vanguardia). El caso de San Juan del Río sobre la misma carretera <strong>no está verificado</strong> como puente peatonal y no se usa. El puente está en una carretera federal: retirarlo lo decide la SICT, no el municipio.</p>
+
+  <h3>Tres caminos, comparados</h3>
+  <div class="dos">
+    <div class="card"><h3>A. Fase peatonal dentro del cruce 2 <span class="tag n">RECOMENDADO</span></h3><p>El peatón cruza a nivel en el semáforo que ya existe, con botón, avance de 7 s, intermitente y el refugio del camellón. Es lo que el cálculo de las secciones 05 y 06 ya incluye en el modo «dos etapas». Cuesta poca capacidad; la tabla de abajo la mide.</p></div>
+    <div class="card"><h3>B. Cruce a demanda aparte, en el sitio del puente</h3><p>Un semáforo peatonal nuevo a unos 45 m del cruce 2. La cola del cruce 2 hacia el norte llega a 65 m entre semana y a 110 m el fin de semana: el cruce nuevo quedaría dentro de la fila en cada ciclo, y cada llamada detiene los dos sentidos. Se descarta salvo que mediciones de campo muestren otra geometría.</p></div>
+  </div>
+  <div class="tablewrap"><table id="tabla-puente-opc"></table></div>
+  <div class="dato"><p><strong>Y mantener el puente.</strong> Es la opción C: ningún costo de capacidad, pero el rodeo de la tabla de arriba y la evidencia de uso bajo. Se puede combinar con A: abrir la fase peatonal y dejar el puente mientras se mide cuántos lo siguen usando.</p></div>
+
+  <h3>Cómo se propone hacerlo</h3>
+  <ol class="pedir">
+    <li><div><strong>Conteo de dos días en hora pico</strong> de cuántos peatones suben al puente y cuántos cruzan por la carretera, con una foto o medida de sus rampas.</div></li>
+    <li><div><strong>Constancia de la SICT</strong> sobre quién autoriza cambios en los semáforos y en el puente.</div></li>
+    <li><div><strong>Piloto de la fase peatonal en el cruce 2</strong> (botón con aviso audible, refugio en el camellón, tiempo mínimo de la tabla) dentro del piloto de coordinación de la sección 01.</div></li>
+    <li><div><strong>Segundo conteo.</strong> Solo si el uso del puente es bajo y la fase peatonal funciona, la SICT decide si lo retira.</div></li>
+  </ol>
+</section>
+
+<section id="emergencias">
+  <h2><span class="n">08</span>Emergencias: cuánto vale la prioridad</h2>
+  <p>En un radio de 2.5 km, OpenStreetMap no tiene hospital, bomberos ni policía. Hay Protección Civil a unos 680 m al sur-poniente del cruce 1 y una clínica sin nombre a 50 m del cruce 3. Los hospitales con urgencias están en San Juan del Río, a unos 20 km y 23 minutos. La ruta hacia el sur desde el centro cruza solo el cruce 1, y desde la clínica cruza el 2 y el 1. Esas rutas son estimadas.</p>
+  <p>La ley ya permite a una ambulancia cruzar en rojo reduciendo velocidad. La preempción no cambia el derecho: lo hace más seguro y más rápido. Se calcularon dos límites sin preempción, uno en el que la ambulancia espera el verde con la cola de su carril y otro en el que cruza el rojo con una pérdida fija de 6 s por semáforo.</p>
+  <div class="tablewrap"><table id="tabla-amb"></table></div>
+  <div class="aviso"><p><strong>Lectura honesta.</strong> En la ruta más probable, el cruce 1, la preempción ahorra de <span id="amb-a"></span> s por salida. Solo si la ambulancia recorre los 6 cruces el ahorro llega a <span id="amb-b"></span> s, y a <span id="amb-c"></span> s el domingo de feria con el corredor saturado. Denver midió 14 a 23 % del tiempo de respuesta, unos 70 s en rutas de 3 a 6 semáforos (1978, la única medición de campo que se pudo abrir). Por eso la preempción va en la fase 4: primero rinde más coordinar y proteger al peatón. Los 6 s por rojo y 1 s de residuo con preempción son <span class="tag s">SUPUESTOS</span>. Falta saber dónde tienen su base la ambulancia y los bomberos, y a dónde trasladan.</p></div>
+</section>
+
+<section id="plan">
+  <h2><span class="n">09</span>Plan por fases, costos y beneficio</h2>
+  <div class="tablewrap"><table>
+    <tr><th>Fase</th><th>Qué se hace</th><th>Cuándo</th><th class="num">Costo estimado (MXN)</th></tr>
+    <tr><td><strong>0</strong> Jurisdicción y datos</td><td>Constancia de quién autoriza. Ciclos actuales. Solicitudes de transparencia a la SICT y al municipio. Aforo de 7 días.</td><td>Mes 1</td><td class="num">Sin costo de equipo. Aforo: por cotizar</td></tr>
+    <tr><td><strong>1</strong> Piloto, cruces 2, 3 y 4</td><td>Retemporizar y coordinar el centro (337 m), con plan de entre semana y plan de fin de semana. Medir antes y después.</td><td>Meses 2 a 3</td><td class="num">120 a 270 mil (40 a 90 mil por cruce)</td></tr>
+    <tr><td><strong>2</strong> Los 6 cruces y el peatón</td><td>Extender el plan. Refugios, cuenta regresiva peatonal y marcas. Zona de 50 km/h en los accesos de los cruces 1 y 6.</td><td>Meses 4 a 8</td><td class="num">240 a 540 mil en tiempos. Obra peatonal: por cotizar</td></tr>
+    <tr><td><strong>3</strong> Equipo, solo si hace falta</td><td>Renovar controladores y detectores si el piloto muestra que no aceptan planes ni sincronía.</td><td>Según fase 1</td><td class="num">3.0 a 4.2 millones (0.5 a 0.7 por cruce)</td></tr>
+    <tr><td><strong>4</strong> Prioridad para emergencias</td><td>Preempción en los cruces de la ruta del hospital, con la SICT y Protección Civil.</td><td>Año 2</td><td class="num">Por cotizar (referencia de 2003: 4 a 8 mil USD por cruce)</td></tr>
+    <tr><td><strong>5</strong> Plan de feria y entronque 6</td><td>Operación con agentes los días de éxodo. Estudio del entronque con la QRO 200, que el cálculo muestra como cuello de botella.</td><td>Antes de la siguiente feria</td><td class="num">Por cotizar</td></tr>
+  </table></div>
+  <p>Retemporizar es trabajo de ingeniería y de ajuste del controlador, no compra de equipo. Costos: retemporizar 40 a 90 mil por cruce y renovar electrónica 0.5 a 0.7 millones por cruce son cifras de León, Guanajuato (análisis costo-beneficio 2020 y 2024). Un cruce semaforizado nuevo y completo ronda 1.7 a 2.0 millones (Acapulco 2023, Cancún 2025), y no se necesita aquí. Los controladores con GPS, las cabezas LED, los detectores de video o radar, la cuenta regresiva y el estudio de ingeniería quedan <span class="tag s">POR COTIZAR</span>.</p>
+  <h3>Cuánto vale un segundo</h3>
+  <p id="valor-seg"></p>
+  <div class="tablewrap"><table id="tabla-benef"></table></div>
+  <div class="aviso"><p>La tabla es ilustrativa: depende de la demora actual, que se desconoce. Las razones beneficio-costo de otros países (62:1, 83:1) no se trasladan a este caso. El valor del tiempo (36 a 63 pesos por hora) viene de segunda mano (León y un estudio del IMCO que no incluye Tequisquiapan), y se aplica solo a la mitad del tránsito diario, la que viaja en horas con cola.</p></div>
+</section>
+
+<section id="faltan">
+  <h2><span class="n">10</span>Qué falta medir y qué cambiaría</h2>
+  <div class="tablewrap"><table>
+    <tr><th>Dato</th><th>Cómo se obtiene</th><th>Qué mueve en este documento</th></tr>
+    <tr><td>Ciclo, verde de la carretera, amarillo y todo-rojo actuales; si hay sincronía</td><td>Lectura del controlador, o cronómetro durante 3 ciclos en cada cruce</td><td>Ubica a cada cruce en la tabla «si hoy los tiempos fueran otros» y fija cuánto se gana</td></tr>
+    <tr><td>Aforo por movimiento, cada 15 min, entre semana y fin de semana, y una feria</td><td>Contadores o video en cruces 2, 3 y 6</td><td>Reemplaza el 1 050 / 1 500 / 2 150 veh/h, el reparto por sentido y el % de vueltas a la izquierda</td></tr>
+    <tr><td>Tránsito que entra por calles laterales y por los conectores de la QRO 200</td><td>Mismo aforo</td><td>Mueve el ciclo y el umbral de saturación, sobre todo en el cruce 6</td></tr>
+    <tr><td>Número de fases de cada controlador y si hay flechas de izquierda</td><td>Lectura del controlador, o mirar un ciclo completo</td><td>Si la columna «permitida» o la «protegida» de las vueltas a la izquierda es la que aplica hoy</td></tr>
+    <tr><td>Si los dos conectores del entronque 6 pueden correr con el mismo verde</td><td>Ingeniería de la SICT</td><td>Baja la saturación máxima del corredor de 0.72 a 0.62 entre semana (sección 05)</td></tr>
+    <tr><td>Carriles de entrada de cada conector del entronque 6 (el mapa dice 2)</td><td>Foto o visita</td><td>Con un solo carril por conector el entronque se satura: 0.90 entre semana y 1.07 el fin de semana (tabla de la sección 05)</td></tr>
+    <tr><td>Ubicación, altura y rampas del puente peatonal; cuántos peatones lo usan y cuántos cruzan por abajo</td><td>Foto, cinta o mapa; conteo de dos días en hora pico</td><td>Reemplaza el rodeo calculado y la razón de tiempos de la sección 07</td></tr>
+    <tr><td>Hacia qué lado y a qué hora se forma la fila, y qué cruce la inicia</td><td>Quien conozca el tramo; luego video</td><td>Confirma el sentido pico y cuál de las cuatro explicaciones aplica</td></tr>
+    <tr><td>Peatones por hora en cruces 2 y 3, y si existe camellón con refugio</td><td>Conteo y visita</td><td>Decide una o dos etapas</td></tr>
+    <tr><td>Siniestros en el tramo 2024 y 2025</td><td>Seguridad pública, Guardia Nacional, INEGI</td><td>Prioriza medidas de seguridad. Los datos de INEGI que se abrieron (504 accidentes en 2023 en el municipio, 150 en intersecciones urbanas) probablemente excluyen la carretera federal</td></tr>
+    <tr><td>Base de la ambulancia y de bomberos, hospital de traslado, salidas por día</td><td>Protección Civil, Cruz Roja</td><td>Define si la preempción vale la inversión y en qué cruces</td></tr>
+    <tr><td>Quién autoriza y quién mantiene los semáforos</td><td>Constancia de la SICT y del municipio</td><td>Quién firma el piloto</td></tr>
+  </table></div>
+</section>
+
+<section id="fuentes">
+  <h2><span class="n">11</span>Supuestos y fuentes</h2>
+  <h3>Entradas del cálculo</h3>
+  <div class="tablewrap"><table>
+    <tr><th>Entrada</th><th>Valor</th><th>Origen</th></tr>
+    <tr><td>Flujo de saturación por carril</td><td class="num">1 750 veh/h × 0.95</td><td><span class="tag p">PRÁCTICA</span>Poblaciones menores de 250 mil (McTrans, sobre el HCM, que no se pudo abrir). El 0.95 es un <span class="tag s">SUPUESTO</span>.</td></tr>
+    <tr><td>Amarillo y todo-rojo</td><td class="num">y = 1 + v/(2a), a = 3.05 m/s²</td><td><span class="tag p">PRÁCTICA</span>ITE, según el Manual de Tiempos de Semáforos de la FHWA 2008. Todo-rojo = (ancho + 6 m) / velocidad.</td></tr>
+    <tr><td>Ciclo</td><td class="num">Menor demora total, 40 a 120 s</td><td><span class="tag p">PRÁCTICA</span>El guion evalúa cada ciclo con la demora del HCM y elige el de menor demora que cumple todas las restricciones. Webster (confirmado) solo sirvió para comprobar el orden de magnitud; el reparto proporcional del verde no se confirmó en fuente abierta.</td></tr>
+    <tr><td>Demora</td><td class="num">HCM uniforme + incremental</td><td><span class="tag p">PRÁCTICA</span>Periodo de 15 min, tiempo fijo, cruce aislado. No incluye progresión, así que la coordinación es conservadora aquí.</td></tr>
+    <tr><td>Vueltas a la izquierda</td><td class="num">8 % (5 a 15 %)</td><td><span class="tag s">SUPUESTO</span>Permitidas, con brecha crítica de 4.1 s y de seguimiento 2.2 s (<span class="tag p">PRÁCTICA</span> valores típicos). Con 8 % la permitida basta por volumen en los tres escenarios; protegerlas baja mucho la capacidad (sección 5).</td></tr>
+    <tr><td>Peatón</td><td class="num">0.80 m/s, 7 s, +5 s</td><td><span class="tag n">NORMA</span>Manual SICT-SEDATU 2023. Tope de espera de 60 s: <span class="tag s">SUPUESTO</span>; se cumple dándole a la calle lateral al menos ciclo − 60 s de verde.</td></tr>
+    <tr><td>Entrada lateral</td><td class="num">100 a 600 veh/h por cruce</td><td><span class="tag s">SUPUESTO</span>Sin dato. En el cruce 6 se ancla en 280 veh/h entre semana (12 237 de la QRO 200 × K' 0.076, entre dos conectores, 60 % que no usa el enlace libre) y se multiplica por el escenario. Se calcula con dos fases laterales en serie y con una sola.</td></tr>
+    <tr><td>Elevación del puente</td><td class="num">6 a 7 m</td><td><span class="tag p">PRÁCTICA</span>Gálibo 5.0 m mínimo y 5.5 m preferible (Manual de Proyecto Geométrico SCT 2018) más una estructura de 0.5 a 1.5 m: <span class="tag s">SUPUESTO</span>.</td></tr>
+    <tr><td>Rampas del puente</td><td class="num">5 %, 6 %, 8.33 %</td><td><span class="tag n">NORMA</span>NOM-004-SEDATU-2023: 5 % recomendado, 6 % máximo, descansos de 1.50 m cada 20 m. 8.33 %: ADA, extranjera.</td></tr>
+    <tr><td>Recorrido hasta las rampas y tablero</td><td class="num">24 m por lado, 33 m</td><td><span class="tag s">SUPUESTO</span>Tomado de una imagen de mapa sin escala; hay que medirlo.</td></tr>
+    <tr><td>Velocidad del peatón en el puente</td><td class="num">1.1 m/s</td><td><span class="tag s">SUPUESTO</span>Contra 0.80 m/s de la norma, que es de diseño del semáforo.</td></tr>
+    <tr><td>Velocidad de progresión</td><td class="num">45 km/h</td><td><span class="tag s">SUPUESTO</span>Debajo del límite de 50 km/h.</td></tr>
+  </table></div>
+  <h3>Fuentes principales</h3>
+  <ul id="fuentes-lista" style="max-width:none"></ul>
+  <p>Los cinco informes de investigación, el guion de cálculo y los datos de OpenStreetMap existen y se entregan a quien los pida. Cada cifra de los informes lleva la dirección que se abrió y la fecha en que se abrió.</p>
+</section>
+
+</main>
+
+<footer><div class="wrap">
+  <p><strong>Esta es una propuesta de un ciudadano independiente.</strong> No usa escudos ni membretes de ninguna dependencia y no sustituye un estudio de ingeniería de tránsito firmado por un perito. Los datos públicos se consultaron el 14 de diciembre de 2026. Donde no hubo dato, se dice y se marca como supuesto. Los resultados son rangos que se reemplazan con mediciones en sitio.</p>
+</div></footer>
+
+<script>
+/*DATOS*/
+</script>
+<script>
+(function(){
+"use strict";
+var D=DATOS, NOMBRES=["Niños Héroes","V. Carranza","Juárez Pte.","Lucio Blanco","Obregón","Entronque QRO 200"];
+var fmt=function(x,n){return x==null?"—":Number(x).toLocaleString("en-US",{minimumFractionDigits:n||0,maximumFractionDigits:n||0}).replace(/,/g,"\u00a0")};
+var $=function(id){return document.getElementById(id)};
+var NS="http://www.w3.org/2000/svg";
+function el(tag,attrs,txt){var e=document.createElementNS(NS,tag);for(var k in (attrs||{}))e.setAttribute(k,attrs[k]);if(txt!=null)e.textContent=txt;return e}
+function estado(x){return x<0.70?["ok","Holgado"]:x<0.90?["warn","Ajustado"]:x<1.0?["bad","Al límite"]:["bad","Saturado"]}
+function pill(x){var e=estado(x);return '<span class="pill '+e[0]+'">'+e[1]+'</span>'}
+var ESC={semana:["Entre semana, hora pico","1 050 veh/h en el sentido pico"],finde:["Fin de semana normal","1 500 veh/h en el sentido pico"],feria:["Feria o puente, éxodo del domingo","2 150 veh/h en el sentido pico"]};
+var LAT={semana:{bajo:100,medio:250,alto:400},finde:{bajo:150,medio:300,alto:500},feria:{bajo:150,medio:400,alto:600}};
+var PED={ninguno:["Sin fase peatonal protegida","Solo para ver cuánto cuesta proteger"],dos:["Dos etapas, con refugio","Cabezales de cada calzada escalonados"],una:["Cruce completo en una etapa","Sin obras"]};
+var S={esc:"finde",lat:"medio",ped:"dos",sen:"NB",esc2:"semana"};
+var STORE=[null,322,117,220,224,350];
+
+function radios(id,name,items,val,cb){
+  var c=$(id);c.innerHTML="";
+  items.forEach(function(it){
+    var l=document.createElement("label"),i=document.createElement("input");
+    i.type="radio";i.name=name;i.value=it[0];i.checked=(it[0]===val);
+    i.addEventListener("change",function(){cb(it[0])});
+    var t=document.createElement("span");t.innerHTML=it[1]+(it[2]?"<small>"+it[2]+"</small>":"");
+    l.appendChild(i);l.appendChild(t);c.appendChild(l);
+  });
+}
+
+/* ---------- hallazgos ---------- */
+function hallazgos(){
+  var c=D.casos, s1=c["semana|medio|dos"], f=c["finde|medio|dos"], v6=D.v6;
+  var h=[
+    ["1.23 km","Seis cruces, 15 nodos de semáforo en el mapa. Carranza y Juárez Poniente están a 117 m, así que no pueden operar por separado."],
+    [fmt(s1.cr[0].Xm,2)+" a "+fmt(f.cr[0].Xm,2),"Saturación de los cruces 1 a 5 entre semana y en fin de semana, con el verde bien repartido, dos fases y vueltas a la izquierda permitidas. Hay holgura. Con 40 % del verde para la carretera, o con fase protegida de izquierda, el fin de semana se satura."],
+    [fmt(f.X,2)+" o "+fmt(v6["finde|1"].X6,2),"Saturación del entronque con la QRO 200 en fin de semana, según sus dos conectores necesiten fases separadas o corran juntos. En feria se rebasa 1.0 en cualquier plan de tiempo fijo."],
+    ["1 600 a 1 700","Veh/h por sentido donde se satura el corredor, con o sin proteger al peatón. Se esperan 1 050 entre semana, 1 500 en fin de semana y 2 150 en feria. Con fase protegida de izquierda baja a "+fmt(D.umbv.izq_protegida_8)+"."],
+    [fmt(D.amb_semana["solo cruce 1"].bajo.media,0)+" a "+fmt(D.amb_semana["solo cruce 1"].alto.media,0)+" s","Lo que ahorra la preempción en el cruce 1, la ruta más probable. En el recorrido completo, "+fmt(D.amb_semana["recorrido completo (cruces 1-6)"].bajo.media,0)+" a "+fmt(D.amb_semana["recorrido completo (cruces 1-6)"].alto.media,0)+" s."],
+    ["120 a 270 mil","Pesos en horas de ingeniería para retemporizar y coordinar el piloto de 3 cruces. Cada segundo de demora media que se ahorre en los 6 vale unos "+fmt(D.valor.bajo*6/1000,0)+" a "+fmt(D.valor.alto*6/1000,0)+" mil pesos al año."]
+  ];
+  $("hallazgos").innerHTML=h.map(function(x){return '<div class="card"><p class="big">'+x[0]+'</p><p>'+x[1]+'</p></div>'}).join("");
+}
+
+/* ---------- esquema del corredor ---------- */
+function corredor(){
+  var svg=$("svg-corredor"), top=56, bot=440, tot=1233, k=(bot-top)/tot, x0=190;
+  function y(m){return bot-m*k}
+  svg.appendChild(el("line",{x1:x0,x2:x0,y1:y(0)+14,y2:y(tot)-14,stroke:"var(--accent)","stroke-width":8,"stroke-linecap":"round"}));
+  svg.appendChild(el("line",{x1:x0,x2:x0,y1:y(0)+14,y2:y(tot)-14,stroke:"var(--card)","stroke-width":2,"stroke-dasharray":"7 7"}));
+  svg.appendChild(el("text",{x:x0,y:16,"text-anchor":"middle","font-size":12,class:"mut"},"Hacia Ezequiel Montes ▲"));
+  svg.appendChild(el("text",{x:x0,y:480,"text-anchor":"middle","font-size":12,class:"mut"},"▼ Hacia San Juan del Río"));
+  D.cruces.forEach(function(c,i){
+    var yy=y(c.x);
+    svg.appendChild(el("line",{x1:x0-34,x2:x0+34,y1:yy,y2:yy,stroke:"var(--ink)","stroke-width":3}));
+    svg.appendChild(el("circle",{cx:x0,cy:yy,r:11,fill:"var(--card)",stroke:"var(--ink)","stroke-width":2}));
+    svg.appendChild(el("text",{x:x0,y:yy+4.5,"text-anchor":"middle","font-size":13,"font-weight":700},c.id));
+    svg.appendChild(el("text",{x:x0+52,y:yy+4,"font-size":14,"font-weight":600},c.nombre));
+    if(i>0){var d=c.x-D.cruces[i-1].x, ym=(y(c.x)+y(D.cruces[i-1].x))/2;
+      svg.appendChild(el("text",{x:x0-48,y:ym+4,"text-anchor":"end","font-size":13,class:"mut"},d+" m"));
+      svg.appendChild(el("line",{x1:x0-42,x2:x0-42,y1:y(c.x)+6,y2:y(D.cruces[i-1].x)-6,stroke:"var(--muted)","stroke-width":1,"stroke-dasharray":"2 3"}));}
+  });
+  // zonas de 80 km/h
+  [[0,"80 km/h a 84 m al sur del cruce 1"],[tot,"80 km/h a 34 m al norte del cruce 6"]].forEach(function(z,i){
+    var yy=i?y(tot)-16:y(0)+22;
+    svg.appendChild(el("text",{x:x0+52,y:yy,"font-size":12,style:"fill:var(--bad)"},z[1]));
+  });
+  svg.appendChild(el("text",{x:x0+52,y:y(1233)+18,"font-size":12,class:"mut"},"La QRO 200 pasa por un puente; dos cruces a nivel a 23 m"));
+  svg.appendChild(el("text",{x:x0+52,y:y(439)+18,"font-size":12,class:"mut"},"Clínica sin nombre a 50 m al oriente"));
+  svg.appendChild(el("text",{x:x0+52,y:y(0)-12,"font-size":12,class:"mut"},"Protección Civil a ~680 m al sur-poniente"));
+  var par=el("rect",{x:x0+44,y:y(439)-3,width:3,height:y(322)-y(439)+6,fill:"var(--bad)"});svg.appendChild(par);
+  svg.appendChild(el("text",{x:x0+300,y:(y(439)+y(322))/2+4,"font-size":12,style:"fill:var(--bad)"},"◀ el par a 117 m"));
+}
+function tablaCruces(){
+  var h='<tr><th>Cruce</th><th class="num">Km</th><th>Aproximaciones (carriles)</th><th class="num">Ancho de cruce</th><th>Calles laterales</th></tr>';
+  var ap=["Sentido sur 3 (izquierda y 2 rectos) · sentido norte 2","Sentido norte 3 · sentido sur 2","Sentido norte 3 · sentido sur 3","Sentido norte 3 · sentido sur 3","Sentido norte 3 · sentido sur 2","Sentido norte 3 · sentido sur 2 · conectores de 2 carriles"];
+  var la=["Niños Héroes, 2 carriles, entra por el oriente","V. Carranza, 1 carril; L. Cárdenas","Juárez Poniente: poniente solo de salida; oriente dos sentidos únicos","Colegio Militar, 2 carriles, dos sentidos; poniente solo de salida","Obregón y Hacienda Grande; poniente solo de salida","Conectores de la QRO 200 con enlaces libres a la derecha"];
+  D.cruces.forEach(function(c,i){h+='<tr><td><strong>'+c.id+'</strong> '+c.nombre+'</td><td class="num">'+fmt(c.x/1000,2)+'</td><td>'+ap[i]+'</td><td class="num">'+(i==5?"~25 a 27":"~"+c.ancho)+' m <span class="tag s">EST.</span></td><td>'+la[i]+'</td></tr>'});
+  $("tabla-cruces").innerHTML=h;
+}
+function tablaContraste(){
+  var h='<tr><th class="num">Visitantes/día</th><th class="num">Pers./auto</th><th class="num">En auto</th><th class="num">Este corredor</th><th class="num">Viajes extra/día</th><th class="num">% del anual</th></tr>';
+  D.contraste.forEach(function(c){h+='<tr><td class="num">'+fmt(c.visitantes_dia)+'</td><td class="num">'+fmt(c.ocup,1)+'</td><td class="num">'+Math.round(c.pct_auto*100)+' %</td><td class="num">'+Math.round(c.pct_corredor*100)+' %</td><td class="num">'+fmt(c.viajes_extra_dia)+'</td><td class="num"><strong>+'+c.pct_sobre_TDPA+' %</strong></td></tr>'});
+  $("tabla-contraste").innerHTML=h;
+}
+
+/* ---------- cálculo ---------- */
+function caso(){return D.casos[S.esc+"|"+S.lat+"|"+S.ped]}
+function calculo(){
+  var c=caso(), e=S.esc;
+  var exc=[],occ=0,occI=0;
+  c.cr.forEach(function(r,i){if(STORE[i]!=null){if(r.cola>STORE[i])exc.push(i+1);if(r.cola/STORE[i]>occ){occ=r.cola/STORE[i];occI=i+1}}});
+  var ep=c.cr[1];
+  var t='';
+  t+='<div class="tile"><p class="k">Ciclo común</p><p class="v">'+c.C+' <small>s</small></p><p class="d">'+(c.sat?"Ningún ciclo de 120 s o menos mantiene los 6 cruces bajo 0.95. Se muestra el de menor saturación.":"Menor demora total con todas las restricciones.")+'</p></div>';
+  t+='<div class="tile"><p class="k">Peor cruce</p><p class="v">'+fmt(c.X,2)+'</p><p class="d">'+pill(c.X)+' Grado de saturación en el cruce '+(c.cr.reduce(function(m,r,i){return Math.max(r.Xm,r.Xl)>Math.max(c.cr[m].Xm,c.cr[m].Xl)?i:m},0)+1)+'</p></div>';
+  t+='<div class="tile"><p class="k">Colas que rebasan</p><p class="v">'+(exc.length?exc.join(", "):"Ninguna")+'</p><p class="d">'+(exc.length?"Bloquean al cruce de atrás.":"Mayor ocupación: cruce "+occI+", "+Math.round(occ*100)+" % del espacio.")+'</p></div>';
+  t+='<div class="tile"><p class="k">Espera del peatón</p><p class="v">'+(S.ped==="ninguno"?"—":fmt(ep.ep,0)+' <small>s media</small>')+'</p><p class="d">'+(S.ped==="ninguno"?"No hay fase protegida.":"Máxima "+fmt(ep.epx,0)+" s"+(S.ped==="dos"?"; "+fmt(ep.epx2,0)+" s si no se escalonan":"")+".")+'</p></div>';
+  $("tiles").innerHTML=t;
+  var h='<tr><th>Cruce</th><th class="num">Verde carr.</th><th class="num">Verde lat.</th><th class="num">Satur.</th><th>Estado</th><th class="num">Demora</th><th class="num">T. perdido</th><th class="num">Desfase</th></tr>';
+  c.cr.forEach(function(r,i){var x=Math.max(r.Xm,r.Xl);h+='<tr><td style="white-space:nowrap"><strong>'+(i+1)+'</strong> '+NOMBRES[i]+'</td><td class="num">'+fmt(r.Gm,0)+' s</td><td class="num">'+(i==5?fmt(r.Gl/2,0)+' + '+fmt(r.Gl/2,0)+' s':fmt(r.Gl,0)+' s')+'</td><td class="num">'+fmt(x,2)+'</td><td>'+pill(x)+'</td><td class="num">'+fmt(r.dm,0)+' s</td><td class="num">'+fmt(r.L,0)+' s</td><td class="num">'+c.off[i]+' s</td></tr>'});
+  $("tabla-calculo").innerHTML=h;
+  colas(c);
+  onda(c);
+}
+function colas(c){
+  var svg=$("svg-colas");svg.innerHTML="";
+  var x0=150,W=660,max=Math.max(160,Math.max.apply(null,c.cr.map(function(r){return r.cola})),400);
+  max=Math.ceil(max/50)*50; if(max>520)max=Math.min(max,520);
+  var sx=function(v){return x0+Math.min(v,max)/max*W};
+  [100,200,300,400,500].filter(function(v){return v<=max}).forEach(function(v){
+    svg.appendChild(el("line",{x1:sx(v),x2:sx(v),y1:10,y2:218,stroke:"var(--line)","stroke-width":1}));
+    svg.appendChild(el("text",{x:sx(v),y:238,"text-anchor":"middle","font-size":11,class:"mut"},v+" m"));
+  });
+  for(var i=1;i<6;i++){
+    var yy=14+(i-1)*40, r=c.cr[i], over=r.cola>STORE[i];
+    svg.appendChild(el("text",{x:x0-10,y:yy+17,"text-anchor":"end","font-size":13,"font-weight":600},"Cruce "+(i+1)));
+    svg.appendChild(el("rect",{x:x0,y:yy+3,width:Math.max(2,sx(r.cola)-x0),height:20,fill:over?"var(--bad)":"var(--accent)",opacity:.85,rx:2}));
+    svg.appendChild(el("line",{x1:sx(STORE[i]),x2:sx(STORE[i]),y1:yy-2,y2:yy+28,stroke:"var(--ink)","stroke-width":2.5}));
+    var lab=r.cola+" m"+(over?" (rebasa los "+STORE[i]+" m)":" ("+Math.round(r.cola/STORE[i]*100)+" %)");
+    var tx=sx(r.cola)+8, anchor="start"; if(sx(STORE[i])>sx(r.cola)&&sx(STORE[i])<tx+120)tx=sx(STORE[i])+8; if(tx>x0+W-130){tx=sx(r.cola)-8;anchor="end"}
+    svg.appendChild(el("text",{x:tx,y:yy+17,"text-anchor":anchor,"font-size":12,"font-weight":600,style:anchor==="end"?"fill:var(--card)":"fill:var(--ink)"},r.cola>max?(r.cola+" m →"):lab));
+    svg.appendChild(el("text",{x:Math.min(sx(STORE[i])+5,x0+W-60),y:yy+37,"font-size":10.5,class:"mut"},STORE[i]+" m de espacio"));
+  }
+}
+function onda(c){
+  var svg=$("svg-onda");svg.innerHTML="";
+  var C=c.C, T=2*C, ml=112, mr=16, mt=14, mb=34, W=860-ml-mr, H=400-mt-mb, tot=1233, v=45/3.6;
+  var sx=function(t){return ml+t/T*W}, sy=function(m){return mt+H-m/tot*H};
+  var xs=D.cruces.map(function(c){return c.x});
+  // marcas de tiempo
+  for(var t=0;t<=T;t+=Math.max(10,Math.round(T/8/10)*10)){svg.appendChild(el("line",{x1:sx(t),x2:sx(t),y1:mt,y2:mt+H,stroke:"var(--line)","stroke-width":1}));svg.appendChild(el("text",{x:sx(t),y:mt+H+16,"text-anchor":"middle","font-size":11,class:"mut"},t+" s"));}
+  svg.appendChild(el("text",{x:ml+W/2,y:mt+H+31,"text-anchor":"middle","font-size":11,class:"mut"},"Tiempo (dos ciclos de "+C+" s)"));
+  var defs=el("defs");var cp=el("clipPath",{id:"clip-onda"});cp.appendChild(el("rect",{x:ml,y:mt,width:W,height:H}));defs.appendChild(cp);svg.appendChild(defs);
+  var g=el("g",{"clip-path":"url(#clip-onda)"});svg.appendChild(g);
+  // semáforos
+  xs.forEach(function(m,i){
+    var yy=sy(m);
+    g.appendChild(el("rect",{x:ml,y:yy-4,width:W,height:8,fill:"var(--bad)",opacity:.35}));
+    for(var k=-1;k<=2;k++){
+      var a=c.off[i]+k*C, b=a+c.cr[i].Gm; a=Math.max(0,a); b=Math.min(T,b); if(b>a)g.appendChild(el("rect",{x:sx(a),y:yy-4,width:sx(b)-sx(a),height:8,fill:"var(--ok)"}));
+    }
+    svg.appendChild(el("text",{x:ml-8,y:yy+4,"text-anchor":"end","font-size":12,"font-weight":600},"Cruce "+(i+1)+" · "+m+" m"));
+  });
+  // trayectorias
+  var sen=S.sen, idx=sen==="NB"?[0,1,2,3,4,5]:[5,4,3,2,1,0], pass=0, total=0, lineas=[];
+  for(var t0=0;t0<C;t0+=1){
+    var pts=[], t=t0, ok=true;
+    idx.forEach(function(i,j){
+      var tt=t0+Math.abs(xs[i]-xs[idx[0]])/v, ph=(((tt-c.off[i])%C)+C)%C;
+      if(ph>=c.cr[i].Gm)ok=false; pts.push([tt,xs[i]]);
+    });
+    total++; if(ok)pass++; lineas.push([pts,ok]);
+  }
+  lineas.sort(function(a,b){return (a[1]?1:0)-(b[1]?1:0)});
+  lineas.forEach(function(l){
+    var d=l[0].map(function(p,j){return (j?"L":"M")+sx(p[0]).toFixed(1)+" "+sy(p[1]).toFixed(1)}).join(" ");
+    g.appendChild(el("path",{d:d,fill:"none",stroke:l[1]?"var(--accent)":"var(--muted)","stroke-width":l[1]?1.6:.7,opacity:l[1]?.95:.28}));
+  });
+  var st=c.coord[sen], az=c.azar[sen];
+  $("cap-onda").innerHTML="Sentido "+(sen==="NB"?"norte (pico)":"sur")+" a 45 km/h. Con estos desfases, <strong>"+Math.round(st.sin_parar*100)+" %</strong> de los vehículos cruza los 6 cruces sin parar (con desfases al azar serían "+Math.round(az.sin_parar*100)+" %), y la espera media en rojo en todo el tramo es de <strong>"+fmt(st.demora,0)+" s</strong> contra "+fmt(az.demora,0)+" s de la referencia al azar. Sin colas ni dispersión del pelotón: es el mejor caso.";
+}
+
+/* ---------- umbral ---------- */
+function umbral(){
+  var svg=$("svg-umbral");svg.innerHTML="";
+  var rows=[["Sin proteger al peatón",D.umbral["250"].ninguno],["Peatón en 2 etapas, espera máx. 60 s",D.tope["60"].dos],["Peatón en 2 etapas, espera máx. 90 s",D.tope["90"].dos],["Peatón en 1 etapa, espera máx. 60 s",D.tope["60"].una],["Entronque con 1 sola fase lateral",D.umbv.cruce6_una_fase],["Fase protegida de izquierda, 8 %",D.umbv.izq_protegida_8],["Fase protegida de izquierda, 15 %",D.umbv.izq_protegida_15]];
+  var x0=270,W=550,max=2500, sx=function(v){return x0+v/max*W}, bot=34+rows.length*40;
+  [0,500,1000,1500,2000,2500].forEach(function(v){svg.appendChild(el("line",{x1:sx(v),x2:sx(v),y1:18,y2:bot,stroke:"var(--line)"}));svg.appendChild(el("text",{x:sx(v),y:bot+16,"text-anchor":"middle","font-size":11,class:"mut"},fmt(v)))});
+  svg.appendChild(el("text",{x:x0+W/2,y:bot+34,"text-anchor":"middle","font-size":11,class:"mut"},"Veh/h en el sentido pico"));
+  rows.forEach(function(r,i){var yy=34+i*40;
+    svg.appendChild(el("text",{x:x0-10,y:yy+17,"text-anchor":"end","font-size":13},r[0]));
+    svg.appendChild(el("rect",{x:x0,y:yy,width:sx(r[1])-x0,height:26,fill:i>=5?"var(--bad)":"var(--accent)",opacity:.88,rx:2}));
+    svg.appendChild(el("text",{x:sx(r[1])-8,y:yy+18,"text-anchor":"end","font-size":13,"font-weight":700,style:"fill:var(--card)"},fmt(r[1])));
+  });
+  [[1050,"Semana"],[1500,"Fin de semana"],[2150,"Feria"]].forEach(function(l){
+    svg.appendChild(el("line",{x1:sx(l[0]),x2:sx(l[0]),y1:18,y2:bot,stroke:"var(--bad)","stroke-width":2,"stroke-dasharray":"5 4"}));
+    svg.appendChild(el("text",{x:sx(l[0])+5,y:14,"text-anchor":"start","font-size":11.5,"font-weight":600,style:"fill:var(--bad)"},l[1]+" "+fmt(l[0])));
+  });
+}
+function donde(){
+  var d=D.donde[S.esc2], h='<tr><th>Ciclo actual</th>';
+  [40,50,60,70].forEach(function(p){h+='<th class="num">'+p+' % de verde</th>'});h+='</tr>';
+  d.tabla.forEach(function(f){h+='<tr><td><strong>'+f.ciclo+' s</strong></td>'+f.celdas.map(function(c){var e=estado(c.X);return '<td class="num"><span class="pill '+e[0]+'">'+fmt(c.demora,0)+' s</span><br><span style="font-size:12px;color:var(--muted)">X = '+fmt(c.X,2)+'</span></td>'}).join("")+'</tr>'});
+  h+='<tr><td colspan="5" style="background:var(--accent-soft)"><strong>Con el plan propuesto</strong> (ciclo '+d.C_propuesto+' s, verde repartido por demanda): demora media de '+fmt(d.demora_propuesta_media,0)+' s en el sentido pico, a '+fmt(d.q_pico)+' veh/h. Cada celda da la demora media por vehículo en la carretera y el grado de saturación X (promedio de los 6 cruces), según el ciclo y el porcentaje del verde efectivo que recibe la carretera.</td></tr>';
+  $("tabla-donde").innerHTML=h;
+}
+
+/* ---------- peatón, emergencias, costos ---------- */
+function tablaEsc(){
+  var h='<tr><th>Escenario</th><th class="num">Pico (veh/h)</th><th class="num">Ciclo</th><th class="num">Saturación</th><th>Estado</th><th class="num">Cola cruce 3</th><th class="num">Espera peatón</th></tr>';
+  ["semana","finde","feria"].forEach(function(k){var c=D.casos[k+"|medio|dos"];
+    h+='<tr><td><strong>'+ESC[k][0]+'</strong></td><td class="num">'+fmt(c.q)+'</td><td class="num">'+c.C+' s</td><td class="num">'+fmt(c.X,2)+'</td><td>'+pill(c.X)+'</td><td class="num">'+c.cr[2].cola+' m de 117</td><td class="num">'+fmt(c.cr[1].ep,0)+' s media, '+fmt(c.cr[1].epx,0)+' s máx.</td></tr>'});
+  $("tabla-esc").innerHTML=h;
+}
+function tablaIzq(){
+  var h='<tr><th>Escenario</th><th class="num">Permitida (ciclo, saturación)</th><th class="num">Protegida, 8 % (ciclo, saturación)</th><th class="num">Protegida, 15 % (ciclo, saturación)</th></tr>';
+  ["semana","finde","feria"].forEach(function(k){
+    function cel(key){var v=D.izq[key];return '<td class="num">'+v.C+' s · '+fmt(v.X,2)+' '+pill(v.X)+'</td>'}
+    h+='<tr><td><strong>'+ESC[k][0]+'</strong></td>'+cel(k+"|dos|8|permitida")+cel(k+"|dos|8|protegida")+cel(k+"|dos|15|protegida")+'</tr>'});
+  $("tabla-izq").innerHTML=h;
+}
+function tablaC6(){
+  var h='<tr><th>Escenario</th><th class="num">2 fases · 2 carriles por conector (mapa)</th><th class="num">1 fase · 2 carriles</th><th class="num">2 fases · 1 carril</th><th class="num">Cruces 1 a 5</th></tr>';
+  ["semana","finde","feria"].forEach(function(k){var a=D.v6[k+"|2"],b=D.v6[k+"|1"],c=D.v6[k+"|2|c1"];
+    h+='<tr><td><strong>'+ESC[k][0]+'</strong></td><td class="num">'+fmt(a.X,2)+' '+pill(a.X)+'</td><td class="num">'+fmt(b.X,2)+' '+pill(b.X)+'</td><td class="num">'+fmt(c.X,2)+' '+pill(c.X)+'</td><td class="num">'+fmt(a.X15,2)+'</td></tr>'});
+  $("tabla-c6").innerHTML=h;
+}
+function puente(){
+  var P=D.puente, h='<tr><th>Elevación</th><th>Pendiente de rampa</th><th class="num">Cada rampa</th><th class="num">Recorrido total</th><th class="num">Tiempo a 0.8 m/s (norma)</th><th class="num">Tiempo a 1.1 m/s</th></tr>';
+  P.rampas.forEach(function(r){h+='<tr><td>'+fmt(r.h,0)+' m</td><td>'+r.pendiente.replace(".",".")+'</td><td class="num">'+r.rampa_m+' m</td><td class="num">'+r.recorrido_m+' m</td><td class="num">'+Math.floor(r.t_norma_s/60)+' min '+(r.t_norma_s%60)+' s</td><td class="num">'+Math.floor(r.t_adulto_s/60)+' min '+(r.t_adulto_s%60)+' s</td></tr>'});
+  var n=P.a_nivel.semana;
+  h+='<tr><td colspan="3" style="background:var(--accent-soft)">Cruzar a nivel con fase peatonal (24 m de calle)</td><td class="num" style="background:var(--accent-soft)">24 m</td><td class="num" style="background:var(--accent-soft)">30 s</td><td class="num" style="background:var(--accent-soft)">'+n.cruzar_s+' s + espera media de '+fmt(n.espera_media_s,0)+' s</td></tr>';
+  $("tabla-rodeo").innerHTML=h;
+  var rs=P.rampas.map(function(r){return r.recorrido_m}), mn=Math.min.apply(null,rs), mx=Math.max.apply(null,rs);
+  var rz=Object.keys(P.razon_tiempo_puente_nivel).map(function(k){return P.razon_tiempo_puente_nivel[k]}), rmn=Math.min.apply(null,rz), rmx=Math.max.apply(null,rz);
+  $("lectura-rodeo").innerHTML="Con rampas accesibles el recorrido completo va de <strong>"+mn+" a "+mx+" m</strong>, según la elevación y la pendiente. La estimación del autor, 500 m, queda por encima de ese rango; los 50 m corresponden a cruzar a nivel. Con 6 m de elevación, el puente toma de <strong>"+fmt(rmn,1)+" a "+fmt(rmx,1)+" veces</strong> el tiempo de cruzar a nivel (caminata a 1.1 m/s más la espera media del semáforo). En Londres, en 1965, casi nadie usaba un paso elevado que tardaba 50 % más que cruzar a nivel (cita de segunda mano, sin el original). Todas las cifras de esta tabla son <span class=\"tag s\">SUPUESTOS</span> que una cinta y una foto reemplazan.";
+  var o=P.opcion_en_cruce2, L=P.llamadas;
+  var t='<tr><th>Escenario</th><th class="num">Ciclo, sin → con fase (A)</th><th class="num">Cola al norte, cruce 2 (A)</th><th class="num">Espera del peatón, media · máx. (A)</th><th class="num">Opción B: llamadas/h → % en rojo</th></tr>';
+  ["semana","finde","feria"].forEach(function(k){var x=o[k], a=P.a_nivel[k];
+    var llam=["10","20","40"].map(function(n){return n+" → "+fmt(L[n].porcentaje_rojo,0)+" %"}).join("<br>");
+    t+='<tr><td><strong>'+ESC[k][0]+'</strong></td><td class="num">'+x.ciclo_sin+' → '+x.ciclo_dos+' s</td><td class="num">'+fmt(x.cola_cruce2_sin,0)+' → '+fmt(x.cola_cruce2_dos,0)+' m</td><td class="num">'+fmt(a.espera_media_s,0)+' s · '+fmt(a.espera_max_escalonada_s,0)+' s'+(k=="feria"?"":"")+'</td><td class="num">'+llam+'</td></tr>'});
+  t+='<tr><td colspan="5" style="background:var(--accent-soft)">En feria el corredor ya está saturado con o sin fase peatonal (saturación 1.09 a 1.19): el cambio de ciclo no es efecto del peatón. Cada llamada de la opción B detiene los dos sentidos unos '+fmt(P.bloqueo_por_llamada_s,0)+' s (avance, despeje, amarillo y todo-rojo; <span class="tag s">SUPUESTO</span>). Con 20 llamadas por hora la saturación del cruce 2 pasa de '+fmt(o.semana.Xm_cruce2_dos,2)+' a '+fmt(L["20"].X_semana,2)+' entre semana y de '+fmt(o.finde.Xm_cruce2_dos,2)+' a '+fmt(L["20"].X_finde,2)+' el fin de semana (cálculo simple: saturación dividida entre el tiempo de verde que queda).</td></tr>';
+  $("tabla-puente-opc").innerHTML=t;
+}
+function peaton(){
+  var c=D.casos["semana|medio"+"|una"], dd=D.casos["semana|medio|dos"], f1=D.casos["finde|medio|una"], f2=D.casos["finde|medio|dos"];
+  var h='<tr><th>Cruce</th><th class="num">Ancho</th><th class="num">Cruce completo: verde mínimo</th><th class="num">Dos etapas: verde mínimo</th></tr>';
+  var W=D.cruces.map(function(x){return x.ancho});
+  D.cruces.forEach(function(cr,i){
+    if(i==5){h+='<tr><td><strong>6</strong> '+cr.nombre+'</td><td class="num">~27 m</td><td class="num" colspan="2">Sin cruce peatonal en el entronque; no se promueve uno</td></tr>';return}
+    h+='<tr><td><strong>'+(i+1)+'</strong> '+cr.nombre+'</td><td class="num">~'+W[i]+' m</td><td class="num">'+fmt(c.cr[i].gp,0)+' s</td><td class="num">'+fmt(dd.cr[i].gp,0)+' s</td></tr>'});
+  h+='<tr><td colspan="4" style="background:var(--accent-soft)">Entre semana con entrada lateral media: ciclo de <strong>'+dd.C+' s</strong> con dos etapas contra <strong>'+c.C+' s</strong> con cruce completo; en fin de semana, <strong>'+f2.C+' s</strong> contra <strong>'+f1.C+' s</strong>, con una cola de <strong>'+f1.cr[2].cola+' m</strong> contra <strong>'+f2.cr[2].cola+' m</strong> en el cruce 3 (hay 117 m hasta el cruce 2).</td></tr>';
+  $("tabla-peaton").innerHTML=h;
+}
+function amb(){
+  var rutas=["solo cruce 1","desde la clínica (cruces 2-1)","centro (2-3)","mitad sur (1-3)","recorrido completo (cruces 1-6)"];
+  var nom={"solo cruce 1":"Desde el centro hacia el sur (cruce 1)","desde la clínica (cruces 2-1)":"Desde la clínica hacia el sur (cruces 2 y 1)","centro (2-3)":"Cruzar el par del centro (cruces 2 y 3)","mitad sur (1-3)":"Cruces 1 a 3","recorrido completo (cruces 1-6)":"Recorrer todo el corredor"};
+  var h='<tr><th>Ruta</th><th class="num">Ahorro, límite bajo</th><th class="num">Ahorro, límite alto</th><th class="num">Peor 10 % de salidas, límite alto</th></tr>';
+  rutas.forEach(function(r){var a=D.amb_semana[r], f=D.amb_feria[r];
+    h+='<tr><td>'+nom[r]+'</td><td class="num">'+fmt(a.bajo.media,0)+' s</td><td class="num">'+fmt(a.alto.media,0)+' s</td><td class="num">'+fmt(a.alto.p90,0)+' s</td></tr>'});
+  $("tabla-amb").innerHTML=h;
+  var r1=D.amb_semana["solo cruce 1"], rt=D.amb_semana["recorrido completo (cruces 1-6)"], ft=D.amb_feria["recorrido completo (cruces 1-6)"];
+  $("amb-a").textContent=fmt(r1.bajo.media,0)+" a "+fmt(r1.alto.media,0); $("amb-b").textContent=fmt(rt.bajo.media,0)+" a "+fmt(rt.alto.media,0); $("amb-c").textContent=fmt(ft.bajo.media,0)+" a "+fmt(ft.alto.media,0);
+}
+function costos(){
+  $("valor-seg").innerHTML="Cada segundo que se reduce la demora media por vehículo en un semáforo vale entre <strong>"+fmt(D.valor.bajo)+"</strong> y <strong>"+fmt(D.valor.alto)+" pesos al año</strong> (23 000 vehículos al día, la mitad en horas con cola, 36 a 63 pesos la hora). En los 6 cruces, entre <strong>"+fmt(D.valor.bajo*6/1000,0)+" y "+fmt(D.valor.alto*6/1000,0)+" mil pesos al año por cada segundo</strong>.";
+  var h='<tr><th class="num">Demora media hoy, por semáforo</th><th class="num">Se reduce</th><th class="num">Segundos ahorrados</th><th class="num">Ahorro anual en los 6 cruces</th></tr>';
+  D.benef.forEach(function(b){h+='<tr><td class="num">'+b.demora_hoy+' s</td><td class="num">'+Math.round(b.reduccion*100)+' %</td><td class="num">'+fmt(b.seg_ahorrados,1)+' s</td><td class="num">'+fmt(b.ahorro_anual_MXN_bajo/1e6,2)+' a '+fmt(b.ahorro_anual_MXN_alto/1e6,2)+' millones</td></tr>'});
+  $("tabla-benef").innerHTML=h;
+}
+function fuentes(){
+  var F=[
+    ["SICT, Datos Viales 2025, Querétaro (TDPA 2024)","https://micrs.sct.gob.mx/images/DireccionesGrales/DGST/Datos_Viales_2025/22_DV2025_Queretaro.pdf"],
+    ["INEGI, accidentes de tránsito terrestre (ATUS), datos abiertos","https://www.inegi.org.mx/contenidos/programas/accidentes/datosabiertos/atus_anual_csv.zip"],
+    ["INEGI, vehículos de motor registrados en circulación","https://www.inegi.org.mx/contenidos/programas/vehiculosmotor/datosabiertos/vmrc_anual_csv.zip"],
+    ["INEGI, Encuesta Intercensal 2025, Querétaro","https://www.inegi.org.mx/contenidos/saladeprensa/boletines/2026/ei/EIC2025-def_QRO.pdf"],
+    ["Ley General de Movilidad y Seguridad Vial","https://www.diputados.gob.mx/LeyesBiblio/pdf/LGMSV.pdf"],
+    ["Ley de Caminos, Puentes y Autotransporte Federal","https://www.diputados.gob.mx/LeyesBiblio/pdf/LCPAF.pdf"],
+    ["Reglamento de Tránsito en Carreteras y Puentes de Jurisdicción Federal","https://dof.gob.mx/nota_detalle_popup.php?codigo=5278684"],
+    ["Reglamento de Tránsito y Vialidad de Tequisquiapan (2019)","http://compilacion.ordenjuridico.gob.mx/fichaOrdenamiento2.php?idArchivo=86138&ambito="],
+    ["NOM-034-SCT2/SEDATU-2022","https://dof.gob.mx/nota_detalle_popup.php?codigo=5702233"],
+    ["Manual de señalización y dispositivos de control del tránsito SICT-SEDATU (edición 2023; el PDF cuelga de la carpeta 2024 del DOF)","https://www.dof.gob.mx/2024/SICT/manual_de_senalizacion_carreteras.pdf"],
+    ["Crónica Regional, 27 jul 2026: SICT rehabilita la MEX-120 en coordinación con el municipio","https://www.cronicaregional.com.mx/tequisquiapan/sict-inicia-rehabilitacion-de-carretera-federal-120-en-coordinacion-con-el-municipio-de-tequisquiapan/"],
+    ["FHWA, Traffic Signal Timing Manual 2008 (copia de archive.org)","https://web.archive.org/web/2023/https://ops.fhwa.dot.gov/publications/fhwahop08024/chapter1.htm"],
+    ["Texas Transportation Institute, retemporización (1992)","https://static.tti.tamu.edu/tti.tamu.edu/documents/TTI-1992-ID14823.pdf"],
+    ["Preempción para emergencias: Denver 1978 y simulaciones, Virginia Tech","https://vtechworks.lib.vt.edu/bitstreams/9716c525-ecfe-4194-81e7-5a13327c5ca3/download"],
+    ["León, Gto., análisis costo-beneficio de semáforos 2024 (costos de retemporizar y renovar)","https://leon.gob.mx/modulos/img/documentos/tesoreria/Inversion%20Publica/Analisis%20Costo%20Beneficio/2024/ACB%20Mejora%20Integral%20y%20Gesti%C3%B3n%20de%20la%20Movilidad.pdf"],
+    ["IMCO, Costo del tráfico 2026","https://imco.org.mx/wp-content/uploads/2026/10/Investigacion_Costo-del-trafico-2026.pdf"],
+    ["OpenStreetMap (semáforos y geometría; datos © colaboradores de OpenStreetMap)","https://www.openstreetmap.org/#map=16/20.5245/-99.8988"]
+  ];
+  $("fuentes-lista").innerHTML=F.map(function(f){return '<li><a href="'+f[1]+'" rel="noopener">'+f[0]+'</a></li>'}).join("");
+}
+
+function render(){calculo()}
+function iniciar(){
+  hallazgos();corredor();tablaCruces();tablaContraste();umbral();tablaEsc();tablaIzq();tablaC6();peaton();puente();amb();costos();fuentes();
+  radios("c-esc","esc",Object.keys(ESC).map(function(k){return [k,ESC[k][0],ESC[k][1]]}),S.esc,function(v){S.esc=v;ctrlLat();render()});
+  radios("c-ped","ped",Object.keys(PED).map(function(k){return [k,PED[k][0],PED[k][1]]}),S.ped,function(v){S.ped=v;render()});
+  radios("c-sen","sen",[["NB","Norte (sentido pico)"],["SB","Sur"]],S.sen,function(v){S.sen=v;onda(caso())});
+  radios("c-esc2","esc2",Object.keys(ESC).map(function(k){return [k,ESC[k][0]]}),S.esc2,function(v){S.esc2=v;donde()});
+  ctrlLat();render();donde();
+}
+function ctrlLat(){
+  var l=LAT[S.esc];
+  radios("c-lat","lat",[["bajo","Baja",l.bajo+" veh/h por cruce"],["medio","Media",l.medio+" veh/h por cruce"],["alto","Alta",l.alto+" veh/h por cruce"]],S.lat,function(v){S.lat=v;render()});
+}
+iniciar();
+})();
+</script>
+</body>
+</html>
