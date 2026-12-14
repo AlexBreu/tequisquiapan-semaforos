@@ -91,7 +91,7 @@ canvas#diag{width:100%;height:100%;display:block}
 .chip.e{background:rgba(40,224,106,.2);color:var(--ok)} .chip.i{background:rgba(255,194,31,.18);color:var(--warn)}
 #osm{position:fixed;right:14px;bottom:133px;font-size:10px;color:rgba(233,238,245,.7);z-index:4;text-shadow:0 1px 2px #000;pointer-events:auto;max-width:46vw;text-align:right}
 #osm a{color:inherit}
-body.panel-cerrado #panel{display:none}
+body.panel-cerrado #panel,body.en-tour #panel,body.en-tour #der{display:none}
 .etq.co{background:#ffc21f;color:#2b2100;border-color:transparent;font-weight:600;font-size:12.5px;box-shadow:0 2px 10px rgba(0,0,0,.45)}
 #tour .fila{gap:6px}
 #tour-d{max-height:34vh;overflow:auto}
@@ -101,6 +101,8 @@ body:not(.ing) .solo-ing{display:none}
 @media (max-width:760px){
   #panel{right:12px;width:auto;bottom:12px;top:56px}
   #der,#abajo,#reloj,.solo-pc{display:none!important}
+  body.diag #abajo{display:block!important;bottom:auto;top:40px;left:8px;right:8px;height:112px}
+  body.diag #abajo .lg{display:none}
   #sup{left:12px;right:12px;justify-content:flex-end;flex-wrap:wrap}
   #sup .btn{padding:6px 9px;font-size:12.5px}
   #tour{bottom:10px;width:calc(100vw - 20px);padding:10px 12px 8px}
@@ -215,7 +217,7 @@ body:not(.ing) .solo-ing{display:none}
 
 <section id="abajo" class="glass">
   <div class="tt">Diagrama espacio-tiempo · franjas: verde / rojo de la carretera en cada cruce · líneas: autos</div>
-  <div class="lg"><span><i style="background:#28e06a"></i>verde</span><span><i style="background:#dc3c32"></i>rojo</span><span><i style="background:#fff"></i>norte</span><span><i style="background:#82beff"></i>sur</span><span><i style="background:#ff3a2e"></i>ambulancia</span></div>
+  <div class="lg"><span><i style="background:#28e06a"></i>verde</span><span><i style="background:#dc3c32"></i>rojo</span><span><i style="background:#fff"></i>norte</span><span><i style="background:#82beff"></i>sur</span><span><i style="background:#ff9f43"></i>flecha izq.</span><span><i style="background:#ff3a2e"></i>ambulancia</span></div>
   <canvas id="diag"></canvas>
 </section>
 

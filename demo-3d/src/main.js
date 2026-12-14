@@ -40,8 +40,9 @@ const est = { vista: "pro", velocidad: 1, ing: false, etiquetas: true, auto: fal
 // ---------------------------------------------------------------- cámaras
 // Vistas en el marco recto de la simulación (x lateral, z = -chainage); irA las apoya sobre la curva real
 const VISTAS = {
-  general: { p: [-95, 110, 150], t: [0, 0, -350], n: "Vista general" },
-  todo: { p: [-150, 330, 360], t: [0, 0, -620], n: "Todo el tramo" },
+  general: { p: [-110, 120, 120], t: [0, 0, -380], n: "Vista general", r: true, v: { p: [-40, 150, 260], t: [0, 0, -420] } },
+  todo: { p: [-120, 330, 330], t: [0, 0, -640], n: "Todo el tramo", r: true, v: { p: [-30, 420, 560], t: [0, 0, -700] } },
+  enlace: { p: [90, 95, -250], t: [0, 0, -540], n: "Enlace entre controladores" },
   c1: { p: [95, 34, 150], t: [0, 2, -10], n: "La curva del primer cruce" },
   c2: { p: [-95, 42, -218], t: [0, 3, -300], n: "Cruce 2 y puente" },
   c3: { p: [75, 34, -330], t: [0, 2, -440], n: "Centro: cruces 2 y 3" },
@@ -54,14 +55,20 @@ const VISTAS = {
   lazos: { p: [26, 17, -392], t: [4, 1, -432], n: "Lazos y cámaras" },
   dosCruces: { p: [-85, 40, -300], t: [0, 2, -382], n: "Carranza y Juárez" },
 };
-const aMundoV = d => new THREE.Vector3(...aMundo3(d[0], d[1], d[2]));
+// Vistas "rectas": el marco recto se apoya en la línea entre el cruce 1 y el 6, no en la curva (para las panorámicas)
+const R0 = aMundo3(0, 0, 0), R1 = aMundo3(0, 0, -1233), RL = Math.hypot(R1[0] - R0[0], R1[2] - R0[2]);
+const RT = [(R1[0] - R0[0]) / RL, (R1[2] - R0[2]) / RL];
+const aRecta = d => new THREE.Vector3(R0[0] + RT[0] * -d[2] + -RT[1] * d[0], d[1], R0[2] + RT[1] * -d[2] + RT[0] * d[0]);
+const aMundoV = (d, recta = false) => recta ? aRecta(d) : new THREE.Vector3(...aMundo3(d[0], d[1], d[2]));
 let tween = null;
 // en pantallas angostas (celular vertical) la cámara se aleja para que quepa el ancho de la calle
 function proporcionVista() { const w = innerWidth, h = innerHeight; return (w < h && est.vista === "cmp") ? w / (h / 2) : w / h; }
 function irA(v, seg = 2.4) {
-  const d = typeof v === "string" ? VISTAS[v] : v;
-  const t1 = aMundoV(d.t), p1 = aMundoV(d.p);
-  const asp = proporcionVista(), f = asp < 1.3 ? Math.min(2.4, 1.3 / asp) : 1;
+  let d = typeof v === "string" ? VISTAS[v] : v;
+  const asp = proporcionVista(), vert = asp < 1 && d.v;          // en vertical, las panorámicas de todo el tramo usan su variante alargada
+  const dd = vert ? Object.assign({}, d, d.v) : d;
+  const t1 = aMundoV(dd.t, d.r), p1 = aMundoV(dd.p, d.r);
+  const f = !vert && asp < 1.3 ? Math.min(2.4, 1.3 / asp) : 1;
   if (f > 1) p1.sub(t1).multiplyScalar(f).add(t1);
   tween = { t: 0, dur: seg, p0: cam.position.clone(), t0: ctl.target.clone(), p1, t1 };
   est.seguir = null;
@@ -73,7 +80,7 @@ function aplicaTween(dt) {
   if (k >= 1) tween = null;
 }
 canvas.addEventListener("pointerdown", () => { tween = null; if (est.seguir) est.seguir = null; });
-cam.position.copy(aMundoV(VISTAS.todo.p)); ctl.target.copy(aMundoV(VISTAS.todo.t)); ctl.update();
+cam.position.copy(aMundoV(VISTAS.todo.p, true)); ctl.target.copy(aMundoV(VISTAS.todo.t, true)); ctl.update();
 setTimeout(() => irA("todo", 0.01), 0);
 
 // ---------------------------------------------------------------- UI
@@ -143,7 +150,7 @@ $("b-amb-s").onclick = () => ambulancia(1);
 $("b-boton").onclick = () => pulsarBoton();
 $("b-info").onclick = () => $("modal").classList.add("v");
 $("modal-x").onclick = () => $("modal").classList.remove("v");
-$("b-panel").onclick = () => document.body.classList.toggle("panel-cerrado");
+$("b-panel").onclick = () => { if (est.tour) tourLibre(); else document.body.classList.toggle("panel-cerrado"); };
 $("b-pausa").onclick = () => { est.pausa = !est.pausa; $("b-pausa").textContent = est.pausa ? "▶" : "❚❚"; };
 tog("t-coordinar", true); tog("t-deteccion", true); tog("t-peaton", true); tog("t-preempcion", true); tog("t-puente", true); tog("t-etq", true); tog("t-sombras", renderer.shadowMap.enabled);
 $("t-puente").textContent = "Puente peatonal: se queda";
@@ -162,50 +169,50 @@ function fijar(o = {}) {
 const BOTON_Z = Z(S[1] - 6) + 1.9;
 const PASOS = [
   { t: "Bienvenido a Tequisquiapan", v: "todo", o: {},
-    d: "Esta maqueta muestra una propuesta ciudadana para los 6 semáforos de la carretera de acceso norte (MEX-120). La curva, las calles y el paso superior vienen de OpenStreetMap. Las casas y los comercios se generan sobre esa trama: no son los reales. Dura unos 5 minutos; puedes saltarla cuando quieras." },
+    d: "Esta maqueta muestra una propuesta ciudadana para los 6 semáforos de la carretera de acceso norte (MEX-120). La curva, las calles y el paso superior vienen de OpenStreetMap. Las casas y los comercios se generan sobre esa trama: no son los reales. Dura unos 6 minutos; puedes saltarla cuando quieras." },
   { t: "El tramo: 6 semáforos en 1,2 km", v: "todo", o: {},
     d: "De sur a norte: Niños Héroes, V. Carranza, Juárez Poniente, Lucio Blanco, Á. Obregón y el entronque con la QRO 200. Carranza y Juárez están a solo 117 m: sus colas se tocan, por eso deben decidir juntos." },
   { t: "La curva del primer cruce", v: "c1", o: {}, marca: { pos: [0, 10, 55], txt: "Curva de unos 60°" },
-    d: "Viniendo de San Juan del Río, la carretera gira antes del primer semáforo. Está dibujada con la geometría real del mapa. En este primer cruce solo hay bahía de vuelta a la izquierda en un sentido; en los demás, casi en ambos." },
+    d: "Viniendo de San Juan del Río, la carretera gira antes del primer semáforo. Está dibujada con la geometría real del mapa. Según el mapa, en este primer cruce solo hay bahía de izquierda hacia el sur. En los cruces 3 y 4 hay en los dos sentidos y en los demás, hacia el norte." },
   { t: "Cada cruce tiene flecha de izquierda", v: "flecha", o: {}, marca: { pos: [1.75, 7.4, -430], txt: "Flecha de izquierda" },
     d: "Por testimonio ciudadano (por confirmar con un cronómetro), el orden hoy es: flecha de izquierda del norte y del sur a la vez, rojo corto, verde de frente en los dos sentidos, todo rojo y, al final, la calle lateral. Las bahías vienen del mapa." },
   { t: "Piden la flecha con un lazo", v: "flecha", o: { ing: true }, marca: { pos: [1.75, 1.5, -426], txt: "Lazo de la bahía" },
     d: "Un lazo en el pavimento detecta que hay autos esperando para girar. Si la bahía está vacía, el controlador se salta la flecha y devuelve el verde a la carretera: ese tiempo ya no se desperdicia." },
   { t: "Lazos y cámaras", v: "lazos", o: { ing: true }, marca: { pos: [11, 9, -431], txt: "Cámara" },
     d: "Rectángulos azules: lazos de presencia y de conteo. Conos: el campo de visión de las cámaras de los postes. Ven la fila, cuentan autos y avisan cuándo la calle lateral queda vacía. Es una ilustración del equipo propuesto, no un resultado del cálculo." },
-  { t: "Los semáforos se hablan", v: "todo", o: { ing: true }, marca: { pos: [18.5, 6, -S[2] + 4], txt: "Reloj maestro (cruce 3)" },
+  { t: "Los semáforos se hablan", v: "enlace", o: { ing: true }, marca: { pos: [18.5, 6, -S[2] + 4], txt: "Reloj maestro (cruce 3)" },
     d: "Cada gabinete está enlazado por radio o fibra. El cruce 3 hace de reloj maestro y manda la hora a los demás en cada ciclo (esferas azules). Así comparten ciclo y desfases. Cuando uno decide algo importante, como una ambulancia, avisa a los demás." },
   { t: "La onda verde", v: "c3", o: {},
-    d: "Los desfases del estudio hacen que un pelotón que sale con verde encuentre verde en el siguiente cruce. Abajo, el diagrama espacio-tiempo: las franjas verdes se desplazan de un cruce al siguiente y las líneas de los autos las siguen sin parar." },
+    d: "Los desfases del estudio hacen que un pelotón que sale con verde encuentre verde en el siguiente cruce. En el diagrama espacio-tiempo, las franjas verdes se desplazan de un cruce al siguiente y las líneas de los autos las siguen sin parar. El ámbar es la flecha de izquierda." , diag: true },
   { t: "Cada cruce decide solo", v: "c3", o: { ing: true },
     d: "El controlador sigue el plan del estudio, pero si no hay nadie en la calle lateral salta esa fase y regresa el verde a la carretera. Si la fila lateral se vacía antes, la termina antes. Así nadie espera verde sin autos." },
-  { t: "El botón peatonal", v: "boton", o: {}, marca: { pos: [12.4, 2.2, BOTON_Z], txt: "Botón peatonal" },
+  { t: "El puente de hoy", v: "puente", o: {}, marca: { pos: [0, 10, -274], txt: "Puente peatonal (ubicación aproximada)" },
+    d: "Este puente sobre Carranza obliga a subir y bajar rampas. Con rampas accesibles, el estudio estima un recorrido de 234 a 379 m: de 4,8 a 7,6 veces el tiempo de cruzar a nivel. Muchos peatones cruzan por abajo, entre los autos, y se exponen. La ubicación es aproximada: falta una foto o medidas." },
+  { t: "Sin puente, con fase peatonal", v: "puente", o: { puente: false },
+    d: "Se retira el puente y se sustituye por una fase peatonal a nivel, con botón y refugio (los dos pasos siguientes). Así el cruce vuelve a ser corto y directo. Retirarlo depende de la SICT (la carretera es federal) y de un conteo previo de quién lo usa realmente." },
+  { t: "El botón peatonal", v: "boton", o: { puente: false }, marca: { pos: [12.4, 2.2, BOTON_Z], txt: "Botón peatonal" },
     f() { pulsarBoton(1); setTimeout(() => pulsarBoton(1), 5000); },
     d: "Un peatón pulsa el botón: la luz azul indica que la llamada quedó registrada. El controlador la atiende en el siguiente cruce de fases, sin cortar el verde de golpe: avance peatonal, luego intermitente y después alto." },
-  { t: "Cruzar en dos etapas", v: "refugio", o: {}, marca: { pos: [0, 2.6, -316], txt: "Refugio del camellón" },
+  { t: "Cruzar en dos etapas", v: "refugio", o: { puente: false }, marca: { pos: [0, 2.6, -316], txt: "Refugio del camellón" },
     f() { pulsarBoton(1); setTimeout(() => pulsarBoton(1), 4000); },
     d: "El camellón sirve de refugio: el peatón cruza media calle, espera ahí protegido y termina en la siguiente ventana. Esto evita exponerse entre autos y mantiene corto el avance peatonal. El desfase entre las dos mitades aún hay que diseñarlo con el controlador." },
-  { t: "El puente de hoy", v: "puente", o: {}, marca: { pos: [0, 10, -274], txt: "Puente peatonal (ubicación aproximada)" },
-    d: "Este puente sobre Carranza obliga a subir y bajar rampas. Con rampas accesibles, el estudio estima un recorrido de 234 a 379 m, contra unos 49 m a nivel. Muchos peatones cruzan por abajo, entre los autos, y se exponen. La ubicación es aproximada: falta una foto o medidas." },
-  { t: "Sin puente, con fase peatonal", v: "puente", o: { puente: false },
-    d: "Se retira el puente y se sustituye por la fase peatonal a nivel que acabas de ver. Así el cruce vuelve a ser corto y directo. Retirarlo depende de la SICT (la carretera es federal) y de un conteo previo de quién lo usa realmente." },
   { t: "Ambulancia: el aviso", v: "todo", o: { ing: true, puente: false }, dur: 15, f() { ambulancia(0); },
     d: "La ambulancia sale con su equipo de aviso. Cada controlador recibe la señal y se prepara. La cámara la sigue: arrastra la vista cuando quieras soltarla. Las esferas rojas son el aviso viajando entre cruces." },
   { t: "Ambulancia: abren el paso", v: null, o: { ing: true, puente: false }, dur: 14,
     d: "Antes de que llegue, cada controlador termina su fase, da amarillo y todo rojo, y abre el verde de la carretera. Los autos del carril interior se orillan. Pasada la ambulancia, la coordinación se recupera en el siguiente ciclo." },
   { t: "El entronque con la QRO 200", v: "c6", o: { puente: false }, marca: { pos: "paso", txt: "Paso superior (QRO 200)" },
-    d: "Aquí el paso superior de la QRO 200 cruza por encima de la carretera, con la traza real del mapa. Abajo, el entronque tiene semáforos con flechas de izquierda en los cuatro sentidos. Es el cruce más cargado y el que fija el ciclo de todo el corredor." },
+    d: "Aquí el paso superior de la QRO 200 cruza por encima de la carretera, con la traza real del mapa. Abajo, el entronque tiene dos cruces a nivel a 23 m uno del otro y, según el mapa, bahía de izquierda hacia el norte. Es el cruce más cargado y el que fija el ciclo del corredor. Un testimonio habla de flechas también en los conectores; la maqueta no las dibuja." },
   { t: "Antes y después", v: "c3", o: { vista: "cmp", puente: false },
     d: "Misma demanda y mismos autos en ambos lados. Referencia (arriba o izquierda): semáforos sin coordinar, sin detección ni prioridad; no es el estado actual, que no se ha medido. Propuesta (abajo o derecha): onda verde, lazos y prioridad." },
   { t: "Fin de semana", v: "general", o: { esc: "finde", puente: false },
-    d: "Con flechas de izquierda en casi todos los cruces, el fin de semana no cabe en ningún plan de tiempos fijos: la saturación del estudio llega a 1,11 (arriba de 1 hay fila que crece). Coincide con la fila que se reporta. Hace falta mejor gestión, no solo semáforos." },
+    d: "Con flecha de izquierda, el fin de semana queda al límite. Sin fase peatonal cabe con un ciclo largo, de 115 s (saturación 0,94). Con fase peatonal en dos etapas y un tope de 60 s de espera (un supuesto), se satura: 1,11, y la fila crece. Cuánta espera se tolera al peatón decide el resultado." },
   { t: "Día de feria o puente", v: "todo", o: { esc: "feria", puente: false },
-    d: "Con la demanda de una feria o un puente largo la saturación sube a 1,6. Ahí solo ayudan medidas de tránsito: desvíos, agentes en el entronque, carriles reversibles y aviso previo a los visitantes." },
+    d: "Con la demanda de una feria o un puente largo la saturación sube a 1,6. Ahí los semáforos no bastan: hace falta gestión de tránsito, que este estudio no analiza." },
   { t: "Ahora te toca a ti", v: "general", o: { puente: false }, final: true,
     d: "Prueba el botón peatonal, manda una ambulancia al norte o al sur, cambia la demanda o compara antes y después. Todo vive en el panel. Los números del estudio y los supuestos están en el estudio completo." },
 ];
 function syncIng() { tog("t-ing", est.ing); document.body.classList.toggle("ing", est.ing); }
-const durPaso = p => p.dur || Math.max(10, Math.min(24, p.d.length / 13 + 3));
+const durPaso = p => p.dur || Math.max(10, Math.min(22, p.d.length / 16 + 3));
 function tourIr(n) {
   if (n < 0 || n >= PASOS.length) return tourSalir();
   const p = PASOS[n];
@@ -215,6 +222,7 @@ function tourIr(n) {
   $("tour-sig").textContent = p.final ? "Explorar" : "Siguiente →";
   $("tour-pausa").textContent = est.tour.pausa ? "▶" : "❚❚";
   document.body.classList.toggle("final", !!p.final);
+  document.body.classList.toggle("diag", !!p.diag);
   est.seguir = null;
   fijar(p.o);
   if (p.v) irA(p.v, 2.8); else if (!est.seguir) { /* sigue a la ambulancia */ }
@@ -222,7 +230,7 @@ function tourIr(n) {
   if (!p.v) { const s = est.vista === "ref" ? simRef : simPro; if (s.ambs.length) est.seguir = { dir: s.ambs[0].dir, sim: s }; }
 }
 function tourSalir() {
-  est.tour = null; $("tour").classList.remove("v"); document.body.classList.remove("en-tour", "final");
+  est.tour = null; $("tour").classList.remove("v"); document.body.classList.remove("en-tour", "final", "diag");
   if (movil) document.body.classList.add("panel-cerrado");
 }
 function tourLibre() { tourSalir(); document.body.classList.remove("panel-cerrado"); }
@@ -290,7 +298,7 @@ function dibujaDiagrama(sim) {
     let h0 = c.hist.slice(); h0.push([sim.t + 1, c.estado === "MG" ? 1 : 0]);
     for (let k = 0; k < h0.length - 1; k++) {
       const a = Math.max(h0[k][0], t0), b = Math.min(h0[k + 1][0], t1); if (b <= a) continue;
-      cx.fillStyle = h0[k][1] ? "rgba(40,224,106,.85)" : "rgba(220,60,50,.55)";
+      cx.fillStyle = h0[k][1] === 2 ? "rgba(255,159,67,.9)" : h0[k][1] ? "rgba(40,224,106,.85)" : "rgba(220,60,50,.55)";
       cx.fillRect(X(a), y - 2.5, Math.max(1, X(b) - X(a)), 5);
     }
     cx.fillStyle = "#c8d3e0"; cx.font = "10px 'IBM Plex Mono', monospace"; cx.textAlign = "right"; cx.fillText(String(i + 1), pl - 6, y + 3.5);
@@ -320,6 +328,7 @@ function dibujaControlador(sim) {
   const nL = ct.nLat, gl = p.Gl / nL;
   const segs = [["Verde carretera", p.Gm, "#28e06a"], ["Amarillo", p.y1, "#ffc21f"], ["Todo rojo", p.ar1, "#d03a30"]];
   for (let k = 0; k < nL; k++) segs.push([nL > 1 ? `Lateral ${k + 1}` : "Verde lateral", gl, "#5aa7ff"], ["Amar.", p.y2, "#ffc21f"], ["Todo rojo", p.ar2, "#d03a30"]);
+  if (ct.tieneBahia && p.Gi > 0) segs.push(["Flecha izq.", p.Gi, "#ff9f43"], ["Amar.", p.y1, "#ffc21f"], ["Todo rojo", p.ar1, "#d03a30"]);
   const x0 = 8, W = w - 16, yb = 26;
   let acc = 0;
   segs.forEach(([n, d, col]) => { cxC.fillStyle = col; cxC.globalAlpha = 0.9; cxC.fillRect(x0 + acc / C * W, yb, Math.max(1, d / C * W - 1), 22); cxC.globalAlpha = 1; acc += d; });
@@ -331,7 +340,7 @@ function dibujaControlador(sim) {
   if (i !== 5) {
     cxC.textAlign = "left"; cxC.fillStyle = "#9fb0c3"; cxC.fillText("Peatón: avance 7 s + intermitente (en el verde lateral)", x0, 70);
   }
-  const estados = { MG: "verde carretera", MY: "amarillo carretera", MR: "todo rojo", LG: "verde lateral", LY: "amarillo lateral", LR: "todo rojo" };
+  const estados = { MG: "verde carretera", MY: "amarillo carretera", MR: "todo rojo", LG: "verde lateral", LY: "amarillo lateral", LR: "todo rojo", AG: "flecha de izquierda", AY: "amarillo de la flecha", AR: "todo rojo" };
   const ped = { DW: "ALTO", W: "AVANCE", F: "INTERMITENTE" }[ct.pedDisplay];
   $("ctl-estado").innerHTML = `<b>${NOMBRES[i]}</b><br>Estado: ${estados[ct.estado]} (${fmt(ct.tIn, 1)} s)<br>` +
     (i === 5 ? "Sin cruce peatonal en el entronque" : `Peatón: ${sim.opts.peaton ? ped : "sin fase"}${ct.pedCall ? " · llamada registrada" : ""}`) +
@@ -371,9 +380,7 @@ function onResize() {
 addEventListener("resize", onResize); onResize();
 let ultimo = performance.now(), acum = 0, metT = 0, diagT = 0;
 const camSeg = new THREE.Vector3();
-function cuadro(ahora) {
-  requestAnimationFrame(cuadro);
-  const dtReal = Math.min(0.1, (ahora - ultimo) / 1000); ultimo = ahora;
+function tick(dtReal) {
   if (!est.pausa) {
     acum += dtReal * est.velocidad; let n = 0;
     while (acum >= 0.1 && n < 40) { simRef.paso(0.1); simPro.paso(0.1); acum -= 0.1; n++; }
@@ -394,6 +401,17 @@ function cuadro(ahora) {
   ctl.update();
   // la luz con sombras acompaña al objetivo de la cámara
   for (const e of [A, B]) { e.sol.position.set(ctl.target.x - 260, 210, ctl.target.z - 380 + 380 * 0); e.sol.target.position.copy(ctl.target); e.sol.target.updateMatrixWorld(); }
+  if (est.tour) {
+    const tr = est.tour, ultimo = PASOS[tr.n].final;
+    if (!tr.pausa && !est.pausa && !ultimo) tr.t += dtReal;
+    $("tour-barra").style.width = (ultimo ? 100 : Math.min(100, tr.t / tr.dur * 100)) + "%";
+    if (tr.t > tr.dur && !ultimo) tourIr(tr.n + 1);
+  }
+}
+function cuadro(ahora) {
+  requestAnimationFrame(cuadro);
+  const dtReal = Math.min(0.1, (ahora - ultimo) / 1000); ultimo = ahora;
+  tick(dtReal);
   vRef.actualizar(simRef.t, dtReal, est.ing); vPro.actualizar(simPro.t, dtReal, est.ing);
   const w = renderer.domElement.width, h = renderer.domElement.height;
   if (est.vista === "cmp") {
@@ -415,13 +433,8 @@ function cuadro(ahora) {
   metT += dtReal; diagT += dtReal;
   if (metT > 0.5) { metT = 0; metricas(); dibujaControlador(est.vista === "ref" ? simRef : simPro); }
   if (diagT > 0.1) { diagT = 0; dibujaDiagrama(est.vista === "ref" ? simRef : simPro); }
-  if (est.tour) {
-    const tr = est.tour, ultimo = PASOS[tr.n].final;
-    if (!tr.pausa && !est.pausa && !ultimo) tr.t += dtReal;
-    $("tour-barra").style.width = (ultimo ? 100 : Math.min(100, tr.t / tr.dur * 100)) + "%";
-    if (tr.t > tr.dur && !ultimo) tourIr(tr.n + 1);
-  }
 }
 requestAnimationFrame(cuadro);
 if (!/[?&]libre/.test(location.search)) setTimeout(() => tourIr(0), 900);
-window.__demo = { stats: mundo.userData.stats, PASOS, tourLibre, tourSalir, simRef, simPro, est, irA, ponerVista, ambulancia, tourIr, fijarEscenario, conmutar, cam, ctl, pulsarBoton, refrescar() { metricas(); const s = est.vista === "ref" ? simRef : simPro; dibujaControlador(s); dibujaDiagrama(s); } };
+function correr(seg, dt = 0.1) { for (let t = 0; t < seg; t += dt) tick(dt); }
+window.__demo = { correr, stats: mundo.userData.stats, PASOS, tourLibre, tourSalir, simRef, simPro, est, irA, ponerVista, ambulancia, tourIr, fijarEscenario, conmutar, cam, ctl, pulsarBoton, refrescar() { metricas(); const s = est.vista === "ref" ? simRef : simPro; dibujaControlador(s); dibujaDiagrama(s); } };
