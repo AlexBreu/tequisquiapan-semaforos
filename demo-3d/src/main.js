@@ -47,9 +47,14 @@ const VISTAS = {
   poste: { p: [14, 8.5, -420], t: [-4, 1, -470], n: "Cámara del poste" },
 };
 let tween = null;
+// en pantallas angostas (celular vertical) la cámara se aleja para que quepa el ancho de la calle
+function proporcionVista() { const w = innerWidth, h = innerHeight; return (w < h && est.vista === "cmp") ? w / (h / 2) : w / h; }
 function irA(v, seg = 2.4) {
   const d = typeof v === "string" ? VISTAS[v] : v;
-  tween = { t: 0, dur: seg, p0: cam.position.clone(), t0: ctl.target.clone(), p1: new THREE.Vector3(...d.p), t1: new THREE.Vector3(...d.t) };
+  const t1 = new THREE.Vector3(...d.t), p1 = new THREE.Vector3(...d.p);
+  const asp = proporcionVista(), f = asp < 1.3 ? Math.min(2.4, 1.3 / asp) : 1;
+  if (f > 1) p1.sub(t1).multiplyScalar(f).add(t1);
+  tween = { t: 0, dur: seg, p0: cam.position.clone(), t0: ctl.target.clone(), p1, t1 };
   est.seguir = null;
 }
 function aplicaTween(dt) {
@@ -60,6 +65,7 @@ function aplicaTween(dt) {
 }
 canvas.addEventListener("pointerdown", () => { tween = null; if (est.seguir) est.seguir = null; });
 cam.position.set(...VISTAS.general.p); ctl.target.set(...VISTAS.general.t); ctl.update();
+setTimeout(() => { if (innerWidth < innerHeight) irA("general", 0.01); }, 0);
 
 // ---------------------------------------------------------------- UI
 function chip(grupo, valor) { for (const b of document.querySelectorAll(`[data-g="${grupo}"]`)) b.classList.toggle("on", b.dataset.v === String(valor)); }
@@ -285,6 +291,7 @@ function metricas() {
 function onResize() {
   const w = innerWidth, h = innerHeight;
   renderer.setSize(w, h, false);
+  document.body.classList.toggle("vert", w < h);
 }
 addEventListener("resize", onResize); onResize();
 let ultimo = performance.now(), acum = 0, metT = 0, diagT = 0;
@@ -316,8 +323,14 @@ function cuadro(ahora) {
   const w = renderer.domElement.width, h = renderer.domElement.height;
   if (est.vista === "cmp") {
     renderer.setScissorTest(true);
-    renderer.setViewport(0, 0, w / 2, h); renderer.setScissor(0, 0, w / 2, h); cam.aspect = w / 2 / h; cam.updateProjectionMatrix(); renderer.render(A.e, cam);
-    renderer.setViewport(w / 2, 0, w / 2, h); renderer.setScissor(w / 2, 0, w / 2, h); renderer.render(B.e, cam);
+    if (w < h) {   // celular vertical: referencia arriba, propuesta abajo
+      cam.aspect = w / (h / 2); cam.updateProjectionMatrix();
+      renderer.setViewport(0, h / 2, w, h / 2); renderer.setScissor(0, h / 2, w, h / 2); renderer.render(A.e, cam);
+      renderer.setViewport(0, 0, w, h / 2); renderer.setScissor(0, 0, w, h / 2); renderer.render(B.e, cam);
+    } else {
+      renderer.setViewport(0, 0, w / 2, h); renderer.setScissor(0, 0, w / 2, h); cam.aspect = w / 2 / h; cam.updateProjectionMatrix(); renderer.render(A.e, cam);
+      renderer.setViewport(w / 2, 0, w / 2, h); renderer.setScissor(w / 2, 0, w / 2, h); renderer.render(B.e, cam);
+    }
     renderer.setScissorTest(false);
   } else {
     renderer.setViewport(0, 0, w, h); cam.aspect = w / h; cam.updateProjectionMatrix();

@@ -94,10 +94,19 @@ body:not(.ing) .solo-ing{display:none}
 @media (max-width:760px){
   #panel{right:12px;width:auto;bottom:132px;top:56px}
   #der{display:none}
-  #sup{left:12px;right:12px;justify-content:flex-end}
+  #sup{left:12px;right:12px;justify-content:flex-end;flex-wrap:wrap}
+  #sup .btn{padding:6px 9px;font-size:12.5px}
   #abajo{height:92px}
+  #abajo .lg{display:none}
+  #abajo .tt{font-size:10px;right:8px}
   #tour{bottom:112px}
+  #cabeceras span{font-size:11px;padding:3px 9px}
 }
+/* celular vertical: la vista comparada se parte en dos filas */
+.vert.comparar::after{left:0;right:0;top:50%;bottom:auto;width:auto;height:2px}
+.vert.comparar #cabeceras{display:block;top:0;bottom:0}
+.vert #cabeceras div{position:absolute;left:0;right:0;padding-left:10px}
+.vert #cabeceras .a{top:52px} .vert #cabeceras .b{top:calc(50% + 8px)}
 @media (max-width:1100px) and (min-width:761px){ #der{width:290px} }
 </style>
 </head>
