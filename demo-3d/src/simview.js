@@ -1,7 +1,10 @@
 // Parte dinámica de una simulación: vehículos, peatones, semáforos, ambulancia, puente y capa de ingeniería.
 import * as THREE from "three";
 import { Acumulador, Z } from "./world.js";
-import { S, DOM0, DOM1, C6, LATERALES, LAT_LEN, LAT_STOP_X, LANE_X, STOP_BACK, BRIDGE_S } from "./sim.js";
+import { S, DOM0, DOM1, C6, LATERALES, LAT_LEN, LAT_STOP_X, LANE_X, STOP_BACK, BAHIAS, LEFT_X } from "./sim.js";
+import { aMundo, aMundo3, P, giro } from "./marco.js";
+
+const SC = [S[0], S[1], S[2], S[3], S[4], 1233];             // centro de cada cruce (m)
 
 const COLORES = [0xf2f0ea, 0xb9bfc7, 0x2d3036, 0xb8362d, 0x2f5f9e, 0xd8c7a0, 0x3f6b4b, 0xd98a2b];
 const PROY = new THREE.Vector3();
@@ -39,8 +42,13 @@ function merge(A) { return A.malla(new THREE.MeshBasicMaterial()).geometry; }
 const matCuerpo = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.25 });
 const matLuz = new THREE.MeshBasicMaterial({ vertexColors: true });
 
-function lampara(color) {
-  return new THREE.Mesh(new THREE.CircleGeometry(0.16, 14), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
+const FLECHA = (() => {                                       // flecha hacia la izquierda del conductor (apunta a -x local)
+  const f = new THREE.Shape();
+  f.moveTo(-0.17, 0); f.lineTo(-0.03, 0.13); f.lineTo(-0.03, 0.055); f.lineTo(0.15, 0.055); f.lineTo(0.15, -0.055); f.lineTo(-0.03, -0.055); f.lineTo(-0.03, -0.13); f.closePath();
+  return new THREE.ShapeGeometry(f);
+})();
+function lampara(color, flecha = false) {
+  return new THREE.Mesh(flecha ? FLECHA : new THREE.CircleGeometry(0.16, 14), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
 }
 function brillo(color) {
   const cv = document.createElement("canvas"); cv.width = cv.height = 64;
@@ -70,10 +78,17 @@ export class SimView {
     const cols = COLORES.map(c => new THREE.Color(c));
     this.cols = cols;
     this.tmp = new THREE.Object3D(); this.c3 = new THREE.Color();
+    this.pivotes = SC.map(sc => this.pivote(sc, this.grupo));
     this.construirSemaforos();
     this.construirAmbulancias();
     this.construirIngenieria();
     this.k = { puente: sim.opts.puente ? 1 : 0 };
+  }
+  // grupo que conserva las coordenadas del marco recto (x lateral, z = -s) pero apoyado sobre la curva real en el cruce de chainage sc
+  pivote(sc, padre) {
+    const o = new THREE.Group(), i = new THREE.Group(), p = P(0, sc);
+    o.position.set(p[0], 0, p[1]); o.rotation.y = giro(sc); i.position.z = sc; o.add(i); padre.add(o);
+    return i;
   }
   // ------------------------------------------------------------------ semáforos
   cabezal(x, y, z, ry, tipo) {
@@ -84,7 +99,7 @@ export class SimView {
     const lamps = [], glows = [];
     const cols = tipo === "P" ? ["R", "G"] : ["R", "Y", "G"];
     cols.forEach((c, i) => {
-      const l = lampara(APAG[c]); l.position.set(0, (n === 3 ? 0.4 : 0.22) - i * (n === 3 ? 0.4 : 0.44), 0.19); g.add(l);
+      const l = lampara(APAG[c], tipo === "A"); l.position.set(0, (n === 3 ? 0.4 : 0.22) - i * (n === 3 ? 0.4 : 0.44), 0.19); g.add(l);
       const gl = brillo(c === "R" ? ROJO : c === "Y" ? AMAR : VERDE); gl.position.copy(l.position); gl.position.z += 0.08; gl.visible = false; g.add(gl);
       lamps.push(l); glows.push(gl);
     });
@@ -95,40 +110,45 @@ export class SimView {
   }
   construirSemaforos() {
     this.heads = [];              // { g, c, cab, tipo }
-    const poste = new Acumulador();
-    const add = (g, c, cab, tipo) => { this.grupo.add(g); this.heads.push({ g, c, cab, tipo }); };
+    const postes = SC.map(() => new Acumulador());
+    const add = (g, c, cab, tipo) => { this.pivotes[c].add(g); this.heads.push({ g, c, cab, tipo }); };
     for (let i = 0; i < 6; i++) {
+      const poste = postes[i];
       const pares = i === 5 ? C6 : [S[i]];
-      for (const sc of pares) {
+      pares.forEach((sc, ip) => {
         // NB: poste al este, mástil hacia el camellón; las cabezas miran al sur (al tránsito que llega)
         const sN = sc - STOP_BACK, sS = sc + STOP_BACK;
+        const bahN = BAHIAS[0][i] && (i < 5 || ip === 0), bahS = BAHIAS[1][i] && (i < 5 || ip === 1);
+        const largoN = bahN ? 12.6 : 8.4, largoS = bahS ? 12.6 : 8.4;
         poste.caja(0.3, 7, 0.3, 11.7, 3.5, Z(sN) + 1.6, 0x4b4f55);
-        poste.caja(8.4, 0.22, 0.22, 7.5, 6.6, Z(sN) + 1.6, 0x4b4f55);
+        poste.caja(largoN, 0.22, 0.22, 11.7 - largoN / 2, 6.6, Z(sN) + 1.6, 0x4b4f55);
         for (const x of LANE_X) add(this.cabezal(x, 5.9, Z(sN) + 1.55, 0, "V"), i, "M0", "V");
         add(this.cabezal(11.4, 3.3, Z(sN) + 1.2, 0, "V"), i, "M0", "V");
+        if (bahN) add(this.cabezal(LEFT_X, 5.9, Z(sN) + 1.55, 0, "A"), i, "A0", "A");
         poste.caja(0.3, 7, 0.3, -11.7, 3.5, Z(sS) - 1.6, 0x4b4f55);
-        poste.caja(8.4, 0.22, 0.22, -7.5, 6.6, Z(sS) - 1.6, 0x4b4f55);
+        poste.caja(largoS, 0.22, 0.22, -11.7 + largoS / 2, 6.6, Z(sS) - 1.6, 0x4b4f55);
         for (const x of LANE_X) add(this.cabezal(-x, 5.9, Z(sS) - 1.55, Math.PI, "V"), i, "M0", "V");
         add(this.cabezal(-11.4, 3.3, Z(sS) - 1.2, Math.PI, "V"), i, "M0", "V");
-      }
+        if (bahS) add(this.cabezal(-LEFT_X, 5.9, Z(sS) - 1.55, Math.PI, "A"), i, "A0", "A");
+      });
     }
     for (const [idx, l] of LATERALES.entries()) {
       const sg = l.lado === "E" ? 1 : -1, s = S[l.c] + l.sOff;
       const z = Z(s) + (sg > 0 ? -6.2 : 6.2);
-      poste.caja(0.3, 5, 0.3, sg * 14.6, 2.5, z, 0x4b4f55);
+      postes[l.c].caja(0.3, 5, 0.3, sg * 14.6, 2.5, z, 0x4b4f55);
       add(this.cabezal(sg * 14.5, 4.4, z, sg > 0 ? Math.PI / 2 : -Math.PI / 2, "V"), l.c, "L" + l.fase, "V");
     }
     // semáforos peatonales y botones (cruces 1-5)
     this.botones = [];
     for (let i = 0; i < 5; i++) for (const off of [-6, 6]) for (const sg of [1, -1]) {
       const z = Z(S[i] + off) + 1.9;
-      poste.caja(0.16, 3, 0.16, sg * 12.4, 1.5, z, 0x5a5f66);
+      postes[i].caja(0.16, 3, 0.16, sg * 12.4, 1.5, z, 0x5a5f66);
       add(this.cabezal(sg * 12.4, 2.7, z, sg > 0 ? -Math.PI / 2 : Math.PI / 2, "P"), i, "P", "P");
       const b = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.22, 0.12), new THREE.MeshStandardMaterial({ color: 0xcfc7b0, emissive: 0x000000 }));
-      b.position.set(sg * 12.4, 1.15, z + 0.0); this.grupo.add(b);
+      b.position.set(sg * 12.4, 1.15, z + 0.0); this.pivotes[i].add(b);
       this.botones.push({ m: b, c: i });
     }
-    this.grupo.add(poste.malla(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 })));
+    postes.forEach((po, i) => this.pivotes[i].add(po.malla(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }))));
   }
   actualizarSemaforos(t) {
     const sim = this.sim, parp = (Math.floor(t * 2) % 2) === 0;
@@ -173,72 +193,73 @@ export class SimView {
   // ------------------------------------------------------------------ capa de ingeniería
   construirIngenieria() {
     const G = this.ing = new THREE.Group(); G.visible = false; this.grupo.add(G);
-    const lineaMat = new THREE.LineBasicMaterial({ color: 0x45d6ff, transparent: true, opacity: 0.9 });
+    this.ingP = SC.map(sc => this.pivote(sc, G));
     this.lazos = [];     // { malla, lane, u0, u1 }
     const planoG = new THREE.PlaneGeometry(1, 1); planoG.rotateX(-Math.PI / 2);
     const bordeG = new THREE.EdgesGeometry(planoG);
-    const rect = (L, u0, u1) => {
+    const rect = (L, u0, u1, ancho = 3.0) => {
       const m = new THREE.Mesh(planoG, new THREE.MeshBasicMaterial({ color: 0x45d6ff, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }));
-      const [x0, z0] = this.sim.pose(L, (u0 + u1) / 2);
-      m.position.set(x0, 0.2, z0);
-      if (L.tipo === "main") m.scale.set(3.0, 1, u1 - u0); else m.scale.set(u1 - u0, 1, 3.0);
+      const [x0, z0] = this.sim.pose(L, (u0 + u1) / 2), [X, Zw, ry] = aMundo(x0, z0, 0);
+      m.position.set(X, 0.2, Zw); m.rotation.y = ry;
+      if (L.tipo === "main" || L.tipo === "izq") m.scale.set(ancho, 1, u1 - u0); else m.scale.set(u1 - u0, 1, ancho);
       G.add(m); this.lazos.push({ m, L, u0, u1, ocupado: false });
       const borde = new THREE.LineSegments(bordeG, new THREE.LineBasicMaterial({ color: 0x9be9ff }));
-      borde.position.copy(m.position); borde.position.y = 0.22; borde.scale.copy(m.scale); G.add(borde);
+      borde.position.copy(m.position); borde.position.y = 0.22; borde.rotation.y = ry; borde.scale.copy(m.scale); G.add(borde);
     };
     for (const d of [0, 1]) for (const L of this.sim.main[d]) for (const st of L.stops) {
       rect(L, st.u - 6.5, st.u - 1.5);      // lazo de presencia en la línea de alto
       rect(L, st.u - 58, st.u - 55);        // lazo avanzado: cuenta y mide velocidad
     }
+    for (const d of [0, 1]) for (const L of this.sim.izqLane[d]) if (L) rect(L, L.stopU - 6.5, L.stopU - 1.5, 2.4);     // lazo de la bahía: pide la flecha
     for (const ls of this.sim.lat) for (const L of ls) rect(L, L.stopU - 6.5, L.stopU - 1.5);
-    // cámaras con su campo de visión
+    // cámaras con su campo de visión (dentro del pivote de su cruce)
     this.camaras = [];
-    const cono = (x, y, z, dirx, dirz, largo, ang, hex = 0x45d6ff) => {
+    const cono = (c, x, y, z, dirx, dirz, largo, ang, hex = 0x45d6ff) => {
       const rad = Math.tan(ang) * largo;
       const g = new THREE.ConeGeometry(rad, largo, 18, 1, true); g.translate(0, -largo / 2, 0);   // punta arriba
       const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false }));
       m.position.set(x, y, z);
       const dest = new THREE.Vector3(dirx * largo, -y, dirz * largo * 1.0).normalize();
       m.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dest);
-      // largo efectivo hasta el piso
-      G.add(m);
+      this.ingP[c].add(m);
       const cam = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.3, 0.6), new THREE.MeshStandardMaterial({ color: 0x24303a, emissive: 0x0a6a8a }));
-      cam.position.set(x, y, z); cam.lookAt(x + dirx, y - 1, z + dirz); G.add(cam);
+      cam.position.set(x, y, z); cam.lookAt(x + dirx, y - 1, z + dirz); this.ingP[c].add(cam);
       this.camaras.push({ m, cam, base: 0.2 });
       return m;
     };
     for (let i = 0; i < 6; i++) {
       const pares = i === 5 ? C6 : [S[i]];
       for (const sc of pares) {
-        cono(11.4, 6.8, Z(sc - STOP_BACK) + 1.6, 0, 1, 42, 0.3);            // NB: mira al sur, hacia el tránsito que llega
-        cono(-11.4, 6.8, Z(sc + STOP_BACK) - 1.6, 0, -1, 42, 0.3);
+        cono(i, 11.4, 6.8, Z(sc - STOP_BACK) + 1.6, 0, 1, 42, 0.3);            // NB: mira al sur, hacia el tránsito que llega
+        cono(i, -11.4, 6.8, Z(sc + STOP_BACK) - 1.6, 0, -1, 42, 0.3);
       }
     }
     for (const l of LATERALES) {
       const sg = l.lado === "E" ? 1 : -1, s = S[l.c] + l.sOff;
-      cono(sg * 14.5, 5.2, Z(s) + (sg > 0 ? -6.2 : 6.2), sg, 0, 36, 0.28, 0xffb347);
+      cono(l.c, sg * 14.5, 5.2, Z(s) + (sg > 0 ? -6.2 : 6.2), sg, 0, 36, 0.28, 0xffb347);
     }
     // zonas de espera peatonal (cámara/radar en la esquina)
     this.zonasPeat = [];
     for (let i = 0; i < 5; i++) for (const sg of [1, -1]) {
       const m = new THREE.Mesh(new THREE.CircleGeometry(5.5, 28), new THREE.MeshBasicMaterial({ color: 0x5cf29a, transparent: true, opacity: 0.18, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }));
-      m.rotation.x = -Math.PI / 2; m.position.set(sg * 14.5, 0.27, Z(S[i] - 6)); G.add(m); this.zonasPeat.push({ m, c: i });
+      m.rotation.x = -Math.PI / 2; m.position.set(sg * 14.5, 0.27, Z(S[i] - 6)); this.ingP[i].add(m); this.zonasPeat.push({ m, c: i });
     }
     // gabinetes de control y enlace de comunicación
     this.gab = [];
     for (let i = 0; i < 6; i++) {
-      const sc = i === 5 ? 1233 : S[i];
+      const sc = SC[i];
       const g = new THREE.Group(); g.position.set(18.5, 0, Z(sc) + 4);
       const cab = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.7, 0.7), new THREE.MeshStandardMaterial({ color: 0x4b5967, roughness: 0.6 }));
       cab.position.y = 0.85; g.add(cab);
       const led = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), new THREE.MeshBasicMaterial({ color: 0x28e06a })); led.position.set(0, 1.45, -0.38); g.add(led);
       const antena = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.2, 5), new THREE.MeshBasicMaterial({ color: 0x9aa7b3 })); antena.position.set(0.3, 2.8, 0); g.add(antena);
-      G.add(g); this.gab.push({ g, led, pos: new THREE.Vector3(18.5, 3.9, Z(sc) + 4), ring: null });
+      this.ingP[i].add(g);
+      this.gab.push({ g, led, pos: new THREE.Vector3(...aMundo3(18.5, 3.9, Z(sc) + 4)), base: new THREE.Vector3(...aMundo3(14.5, 0.4, Z(sc) + 4)), ring: null });
     }
     const pts = this.gab.map(x => x.pos);
     const geoL = new THREE.BufferGeometry().setFromPoints(pts);
-    G.add(new THREE.Line(geoL, new THREE.LineDashedMaterial({ color: 0x45d6ff, dashSize: 4, gapSize: 3, transparent: true, opacity: 0.8 })));
-    G.children[G.children.length - 1].computeLineDistances();
+    const enlace = new THREE.Line(geoL, new THREE.LineDashedMaterial({ color: 0x45d6ff, dashSize: 4, gapSize: 3, transparent: true, opacity: 0.8 }));
+    enlace.computeLineDistances(); G.add(enlace);
     this.paq = [];
     for (let k = 0; k < 40; k++) {
       const m = new THREE.Mesh(new THREE.SphereGeometry(1.1, 10, 8), new THREE.MeshBasicMaterial({ color: 0x45d6ff, transparent: true, opacity: 0.95 }));
@@ -249,9 +270,13 @@ export class SimView {
       const m = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.0, 40), new THREE.MeshBasicMaterial({ color: 0xff4a3d, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
       m.rotation.x = -Math.PI / 2; m.visible = false; G.add(m); this.anillos.push({ m, vivo: false });
     }
-    // aro de detección que acompaña a la ambulancia (zona de aviso)
-    this.zonaAmb = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xff4a3d, transparent: true, opacity: 0.12, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }));
-    this.zonaAmb.rotation.x = -Math.PI / 2; this.zonaAmb.visible = false; G.add(this.zonaAmb);
+    // franja de aviso que acompaña a la ambulancia (330 m al frente): una cinta que sigue la curva
+    const N = 26, g = new THREE.BufferGeometry(), idx = [];
+    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(N * 2 * 3), 3));
+    for (let i = 0; i < N - 1; i++) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+    g.setIndex(idx);
+    this.zonaAmb = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xff4a3d, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }));
+    this.zonaAmb.frustumCulled = false; this.zonaAmb.visible = false; G.add(this.zonaAmb);
   }
   // ------------------------------------------------------------------ cuadro a cuadro
   actualizar(t, dtReal, ingenieria) {
@@ -260,20 +285,21 @@ export class SimView {
     const ambs = sim.ambs;
     for (const L of sim.lanes) {
       for (const c of L.cars) {
-        const [x0, z0, rot] = sim.pose(L, c.u);
-        let x = x0, z = z0;
+        const [x0, z0, rot0] = sim.pose(L, c.u);
+        let x = x0 + (c.xoff || 0), z = z0;
         // ceden el paso a la ambulancia: el carril interior se corre hacia afuera
         let tgt = 0;
         if (L.tipo === "main" && L.k === 0) for (const a of ambs) if (a.dir === L.dir && a.u < c.u + 8 && c.u - a.u < 90) tgt = 1.35;
         c.sh = (c.sh || 0) + (tgt - (c.sh || 0)) * Math.min(1, dtReal * 3);
         if (c.sh > 0.01) x += (L.dir === 0 ? 1 : -1) * c.sh;
-        tmp.position.set(x, 0.14, z); tmp.rotation.set(0, rot, 0); tmp.updateMatrix();
+        const [Xw, Zw, rot] = aMundo(x, z, rot0);
+        tmp.position.set(Xw, 0.14, Zw); tmp.rotation.set(0, rot, 0); tmp.updateMatrix();
         if (c.len > 6) {
           if (nb < 120) { this.buses.setMatrixAt(nb, tmp.matrix); this.lucesB.setMatrixAt(nb, tmp.matrix); this.buses.setColorAt(nb, this.cols[(c.col + 3) % 8]); nb++; }
         } else if (na < 1000) {
           this.autos.setMatrixAt(na, tmp.matrix); this.luces.setMatrixAt(na, tmp.matrix); this.autos.setColorAt(na, this.cols[c.col]); na++;
           if (c.acc < -1.0 && c.v > 0.3 || (c.v < 0.5 && c.v >= 0)) {
-            if (nf < 700) { tmp.position.set(x, 0.14, z); tmp.rotation.set(0, rot, 0); tmp.translateY(0.75); tmp.translateZ(2.3); tmp.updateMatrix(); this.freno.setMatrixAt(nf++, tmp.matrix); }
+            if (nf < 700) { tmp.position.set(Xw, 0.14, Zw); tmp.rotation.set(0, rot, 0); tmp.translateY(0.75); tmp.translateZ(2.3); tmp.updateMatrix(); this.freno.setMatrixAt(nf++, tmp.matrix); }
           }
         }
       }
@@ -287,8 +313,9 @@ export class SimView {
     for (const p of sim.peds) {
       if (np >= 160) break;
       const z = Z(p.s ?? S[p.c]);
-      tmp.position.set(p.x, (p.y || 0) + (p.estado === "cruza" || p.estado === "refugio" ? 0.14 : 0.26), z);
-      tmp.rotation.set(0, (p.estado === "puente" ? Math.PI : (p.desde === "W" ? -Math.PI / 2 : Math.PI / 2)), 0);
+      const [Xp, Zp, rp] = aMundo(p.x, z, (p.estado === "puente" ? Math.PI : (p.desde === "W" ? -Math.PI / 2 : Math.PI / 2)));
+      tmp.position.set(Xp, (p.y || 0) + (p.estado === "cruza" || p.estado === "refugio" ? 0.14 : 0.26), Zp);
+      tmp.rotation.set(0, rp, 0);
       tmp.updateMatrix(); this.peat.setMatrixAt(np, tmp.matrix);
       this.c3.setHex(p.estado === "cruza" && !sim.opts.peaton ? 0xff5a3c : [0xe8e2d4, 0x7aa6d6, 0xd6845a, 0x8fbf7a, 0xc9a0dc][p.id % 5]);
       this.peat.setColorAt(np, this.c3); np++;
@@ -300,8 +327,8 @@ export class SimView {
       g.visible = !!a;
       if (!a) return;
       const L = sim.main[a.dir][0];
-      const [x, z, rot] = sim.pose(L, a.u);
-      g.position.set(x + (a.dir === 0 ? -1.4 : 1.4), 0.14, z); g.rotation.y = rot;
+      const [x, z, rot0] = sim.pose(L, a.u), [Xa, Za, rota] = aMundo(x + (a.dir === 0 ? -1.4 : 1.4), z, rot0);
+      g.position.set(Xa, 0.14, Za); g.rotation.y = rota;
       const par = Math.floor(t * 5) % 2 === 0;
       g.userData.rl.visible = par; g.userData.gl1.visible = par; g.userData.al.visible = !par; g.userData.gl2.visible = !par;
     });
@@ -339,7 +366,7 @@ export class SimView {
     for (const m of sim.msgs) {
       if (m.de === m.a) {
         const r = this.anillos.find(x => !x.vivo); if (!r) continue;
-        const c = this.gab[m.de].g.position; r.vivo = true; r.t = 0; r.m.visible = true; r.m.position.set(c.x - 4, 0.4, c.z);
+        const c = this.gab[m.de].base; r.vivo = true; r.t = 0; r.m.visible = true; r.m.position.set(c.x, 0.4, c.z);
         r.m.material.color.setHex(m.tipo === "preempt" ? 0xff4a3d : m.tipo === "ped" ? 0x5cf29a : 0xb58cff);
       } else {
         const p = this.paq.find(x => !x.vivo); if (!p) continue;
@@ -358,12 +385,17 @@ export class SimView {
       r.t += dtReal; const k = r.t / 1.4; r.m.scale.setScalar(1 + k * 14); r.m.material.opacity = 0.9 * (1 - k);
       if (k >= 1) { r.vivo = false; r.m.visible = false; }
     }
-    // zona de aviso que acompaña a la ambulancia (330 m al frente)
+    // franja de aviso que acompaña a la ambulancia (330 m al frente), siguiendo la curva
     const a = sim.ambs[0];
     this.zonaAmb.visible = !!a && sim.opts.preempcion;
     if (a) {
-      const L = sim.main[a.dir][0], [x, z] = sim.pose(L, a.u + 165);
-      this.zonaAmb.position.set(a.dir === 0 ? 6.5 : -6.5, 0.3, z); this.zonaAmb.scale.set(7, 330, 1);
+      const L = sim.main[a.dir][0], s0 = -sim.pose(L, a.u)[1], s1 = -sim.pose(L, a.u + 330)[1];
+      const [xa, xb] = a.dir === 0 ? [3, 10] : [-10, -3], pos = this.zonaAmb.geometry.attributes.position, N = pos.count / 2;
+      for (let i = 0; i < N; i++) {
+        const sx = s0 + (s1 - s0) * i / (N - 1), A = P(xa, sx), B = P(xb, sx);
+        pos.setXYZ(i * 2, A[0], 0.3, A[1]); pos.setXYZ(i * 2 + 1, B[0], 0.3, B[1]);
+      }
+      pos.needsUpdate = true;
     }
   }
 }

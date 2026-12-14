@@ -89,18 +89,29 @@ canvas#diag{width:100%;height:100%;display:block}
 #modal-x{position:absolute;right:12px;top:10px;background:none;border:0;font-size:22px;color:var(--mut)}
 .chip{display:inline-block;font-size:10.5px;padding:1px 6px;border-radius:9px;margin-right:4px;font-weight:600;letter-spacing:.04em}
 .chip.e{background:rgba(40,224,106,.2);color:var(--ok)} .chip.i{background:rgba(255,194,31,.18);color:var(--warn)}
+#osm{position:fixed;right:14px;bottom:133px;font-size:10px;color:rgba(233,238,245,.7);z-index:4;text-shadow:0 1px 2px #000;pointer-events:auto;max-width:46vw;text-align:right}
+#osm a{color:inherit}
 body.panel-cerrado #panel{display:none}
+.etq.co{background:#ffc21f;color:#2b2100;border-color:transparent;font-weight:600;font-size:12.5px;box-shadow:0 2px 10px rgba(0,0,0,.45)}
+#tour .fila{gap:6px}
+#tour-d{max-height:34vh;overflow:auto}
+body.final #tour-libre{display:none}
+body:not(.final) #tour-libre{display:inline-block}
 body:not(.ing) .solo-ing{display:none}
 @media (max-width:760px){
-  #panel{right:12px;width:auto;bottom:132px;top:56px}
-  #der{display:none}
+  #panel{right:12px;width:auto;bottom:12px;top:56px}
+  #der,#abajo,#reloj,.solo-pc{display:none!important}
   #sup{left:12px;right:12px;justify-content:flex-end;flex-wrap:wrap}
   #sup .btn{padding:6px 9px;font-size:12.5px}
-  #abajo{height:92px}
-  #abajo .lg{display:none}
-  #abajo .tt{font-size:10px;right:8px}
-  #tour{bottom:112px}
+  #tour{bottom:10px;width:calc(100vw - 20px);padding:10px 12px 8px}
+  #tour-t{font-size:16px}
+  #tour-d{font-size:13px;line-height:1.38}
+  #tour .btn{padding:6px 9px;font-size:13px}
+  #tour-libre{flex:1}
+  #osm{right:auto;left:8px;top:6px;bottom:auto;font-size:9px;max-width:60vw;text-align:left}
+  body.en-tour #sup{top:auto;bottom:auto;display:none}
   #cabeceras span{font-size:11px;padding:3px 9px}
+  .vert #cabeceras .a{top:34px}
 }
 /* celular vertical: la vista comparada se parte en dos filas */
 .vert.comparar::after{left:0;right:0;top:50%;bottom:auto;width:auto;height:2px}
@@ -115,6 +126,7 @@ body:not(.ing) .solo-ing{display:none}
 <div id="etqs"></div>
 <div id="cabeceras"><div class="a"><span>REFERENCIA · semáforos sin coordinar <small>(no es el estado actual)</small></span></div><div class="b"><span>PROPUESTA · coordinación, detección y prioridad</span></div></div>
 <div id="aviso" role="status"></div>
+<div id="osm">Mapa y trazas © colaboradores de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (ODbL) · casas y comercios generados</div>
 
 <aside id="panel" class="glass">
   <h1>Tequisquiapan<br>semáforos coordinados</h1>
@@ -129,10 +141,10 @@ body:not(.ing) .solo-ing{display:none}
     </div>
     <div class="pq" id="flujo-info"></div>
     <div class="pq" id="plan-info"></div>
-    <button class="btn tg" id="t-auto" style="margin-top:6px">Elegir plan según los lazos</button>
+    <button class="btn tg solo-pc" id="t-auto" style="margin-top:6px">Elegir plan según los lazos</button>
   </div>
 
-  <div class="sec"><h3>La propuesta, pieza por pieza</h3>
+  <div class="sec solo-pc"><h3>La propuesta, pieza por pieza</h3>
     <button class="btn tg" id="t-coordinar">Onda verde (desfases del estudio)</button>
     <button class="btn tg" id="t-deteccion">Lazos y cámaras (salta fase vacía)</button>
     <button class="btn tg" id="t-peaton">Botón y fase peatonal</button>
@@ -146,7 +158,7 @@ body:not(.ing) .solo-ing{display:none}
       <button class="btn accion" id="b-amb-n">🚑 Ambulancia ↑ norte</button>
       <button class="btn accion" id="b-amb-s">🚑 Ambulancia ↓ sur</button>
     </div>
-    <div class="pq">Botón peatonal en el cruce:</div>
+    <div class="pq">Botón peatonal en el cruce (1 a 5):</div>
     <div class="fila" style="margin-top:4px">
       <button class="btn" data-g="cruce" data-v="1">1</button><button class="btn" data-g="cruce" data-v="2">2</button><button class="btn" data-g="cruce" data-v="3">3</button><button class="btn" data-g="cruce" data-v="4">4</button><button class="btn" data-g="cruce" data-v="5">5</button>
       <button class="btn" id="b-boton">🚶 Pulsar</button>
@@ -160,26 +172,26 @@ body:not(.ing) .solo-ing{display:none}
       <button class="btn" data-g="vista" data-v="ref">Referencia</button>
     </div>
     <div class="fila" style="margin-top:6px">
-      <button class="btn" data-g="cam" data-v="general">General</button>
       <button class="btn" data-g="cam" data-v="todo">Todo el tramo</button>
-      <button class="btn" data-g="cam" data-v="c2">Cruce 2 y puente</button>
+      <button class="btn" data-g="cam" data-v="c1">Curva</button>
+      <button class="btn solo-pc" data-g="cam" data-v="c2">Cruce 2 y puente</button>
       <button class="btn" data-g="cam" data-v="c3">Centro</button>
       <button class="btn" data-g="cam" data-v="c6">Entronque</button>
-      <button class="btn" data-g="cam" data-v="poste">Poste</button>
+      <button class="btn solo-pc" data-g="cam" data-v="poste">Poste</button>
     </div>
-    <div class="fila" style="margin-top:6px">
+    <div class="fila solo-pc" style="margin-top:6px">
       <button class="btn" data-g="vel" data-v="1">1×</button><button class="btn" data-g="vel" data-v="2">2×</button><button class="btn" data-g="vel" data-v="4">4×</button><button class="btn" data-g="vel" data-v="8">8×</button>
     </div>
     <button class="btn tg" id="t-ing" style="margin-top:8px">Capa de ingeniería</button>
-    <button class="btn tg" id="t-etq">Etiquetas</button>
-    <button class="btn tg" id="t-sombras">Sombras</button>
+    <button class="btn tg solo-pc" id="t-etq">Etiquetas</button>
+    <button class="btn tg solo-pc" id="t-sombras">Sombras</button>
   </div>
 </aside>
 
 <div id="sup">
   <span id="reloj" title="Tiempo simulado">0:00</span>
   <button class="btn glass" id="b-pausa" title="Pausa (barra espaciadora)">❚❚</button>
-  <button class="btn glass" id="b-panel">☰ Panel</button>
+  <button class="btn glass" id="b-panel">☰ Explorar</button>
   <button class="btn glass" id="b-info">¿Qué es esto?</button>
 </div>
 
@@ -209,7 +221,7 @@ body:not(.ing) .solo-ing{display:none}
 
 <div id="tour" class="glass">
   <div id="tour-t"></div><div id="tour-d"></div>
-  <div class="fila"><button class="btn" id="tour-ant">← Anterior</button><button class="btn princ" id="tour-sig">Siguiente →</button><button class="btn" id="tour-x">Salir</button></div>
+  <div class="fila"><button class="btn" id="tour-ant" aria-label="Paso anterior">←</button><button class="btn" id="tour-pausa" aria-label="Pausar el recorrido">❚❚</button><button class="btn princ" id="tour-sig">Siguiente →</button><button class="btn" id="tour-libre">Explorar libre</button><button class="btn" id="tour-x" aria-label="Cerrar el recorrido">✕</button></div>
   <div id="tour-barra"></div>
 </div>
 
@@ -229,9 +241,11 @@ body:not(.ing) .solo-ing{display:none}
   <p><span class="chip e">ESTUDIO</span> Ciclo, verdes, amarillos, todo-rojo y desfases de cada cruce y escenario (<code>calculo/calculo.py</code>), distancias entre cruces, demanda por escenario, tiempos peatonales.</p>
   <p><span class="chip i">ILUSTRACIÓN</span> Lazos, cámaras, mensajes entre controladores, botón, ambulancia, el puente (su ubicación es aproximada), edificios y árboles, y los números de la tabla «Referencia contra propuesta». Los autos siguen un modelo sencillo de seguimiento (IDM) y no están calibrados.</p>
   <h3>Lo que no hace la maqueta</h3>
-  <p>No hay vueltas a la izquierda ni a la derecha, ni cambio de carril. La referencia («sin coordinar») usa los mismos tiempos con desfases al azar: no es el estado actual de los semáforos, que no se ha medido. Las cabezas de los dos sentidos no se escalonan: quien no alcanza a cruzar completo espera en el refugio al siguiente avance.</p>
+  <p>Hay vueltas a la izquierda desde la carretera (en las bahías que marca el mapa, con flecha) y el paso de un carril a la bahía, pero no vueltas a la derecha ni adelantamientos. La referencia («sin coordinar») usa los mismos tiempos con desfases al azar: no es el estado actual de los semáforos, que no se ha medido. Las cabezas de los dos sentidos no se escalonan: quien no alcanza a cruzar completo espera en el refugio al siguiente avance.</p>
+  <h3>De dónde sale el paisaje</h3>
+  <p>La línea de la carretera, la curva, las calles, el arroyo, los parques y escuelas y el paso superior de la QRO 200 vienen de OpenStreetMap (© colaboradores, licencia ODbL). OpenStreetMap casi no tiene contornos de edificios en esta zona, así que las casas y los comercios se generan sobre las calles reales: <b>no son los edificios verdaderos</b>.</p>
   <h3>Dudas abiertas</h3>
-  <p>Quién autoriza cambiar los tiempos (el tramo es federal), cuántos carriles tiene cada conector del entronque, si hoy hay flechas de izquierda y refugio en el camellón, y quién usa realmente el puente.</p>
+  <p>Quién autoriza cambiar los tiempos (el tramo es federal), cuántos carriles tiene cada conector del entronque, el orden real de las fases y qué cruces tienen flecha (hoy es un testimonio, no una medición), si hay refugio en el camellón, y quién usa realmente el puente.</p>
   <p style="margin-top:12px"><a href="../estudio/">Leer el estudio completo →</a> · <a href="https://github.com/AlexBreu/tequisquiapan-semaforos">Código y datos</a></p>
 </div></div>
 

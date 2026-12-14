@@ -6,7 +6,8 @@ Estudio y maqueta interactiva de los **6 cruces semaforizados** de la carretera 
 
 | | |
 |---|---|
-| ![Comparar antes y después](demo-3d/capturas/02-comparar-antes-despues.png) | ![Ambulancia y capa de ingeniería](demo-3d/capturas/03-ambulancia-y-capa-de-ingenieria.png) |
+| ![La curva del primer cruce y las calles reales](demo-3d/capturas/01-curva-y-escenografia.png) | ![Flecha de izquierda, lazos y cámaras](demo-3d/capturas/03-flecha-de-izquierda-y-lazos.png) |
+| ![Comparar antes y después](demo-3d/capturas/02-comparar-antes-despues.png) | ![Paso superior de la QRO 200 sobre el entronque](demo-3d/capturas/04-paso-superior-qro200.png) |
 
 > **Lectura honesta.** Esto es una propuesta de un ciudadano, no un documento oficial ni un estudio firmado por un perito.
 > No hay aforos ni tiempos actuales de los semáforos del tramo: las cifras son **escenarios con supuestos marcados**, y el estudio dice qué medición cambiaría cada una.
@@ -16,22 +17,26 @@ Estudio y maqueta interactiva de los **6 cruces semaforizados** de la carretera 
 
 | Carpeta | Contenido |
 |---|---|
-| [`demo-3d/`](demo-3d/) | Maqueta en Three.js: geometría real de los 6 cruces, simulación de tráfico (IDM), controladores con fases, detección por lazos y cámaras, reloj común entre controladores, botón peatonal, preempción para ambulancia, puente retirable, pantalla dividida «referencia contra propuesta», diagrama espacio-tiempo y recorrido guiado. |
+| [`demo-3d/`](demo-3d/) | Maqueta en Three.js sobre la geometría de OpenStreetMap (la curva de la carretera, las calles, el paso superior de la QRO 200): simulación de tráfico (IDM), bahías y flecha de vuelta a la izquierda, controladores con fases, detección por lazos y cámaras, reloj común entre controladores, botón peatonal, preempción para ambulancia, puente retirable, pantalla dividida «referencia contra propuesta», diagrama espacio-tiempo y un recorrido guiado de 20 pasos que arranca solo (pensado para celular). |
 | [`estudio/`](estudio/) | Página del estudio (HTML de un solo archivo) y sus fuentes: `plantilla.html`, `construir_datos.py`, `armar.py`. |
 | [`calculo/`](calculo/) | `calculo.py` (ciclo, verdes, saturación, colas, onda verde, ambulancias, costos) y `puente.py` (rodeo del puente y costo de capacidad de cada alternativa). Escriben `resultados.json` y `puente.json`. |
 | [`datos/`](datos/) | Seis informes de investigación con fuentes y nivel de certeza (tránsito y jurisdicción, turismo y población, leyes y normas, geometría y emergencias, costos y fórmulas, puente peatonal), más las consultas a OpenStreetMap. |
 
 ## Lo que dice el cálculo, en corto
 
-- Entre semana, con 1 050 veh/h por sentido, un ciclo común de **70 s** deja los cruces 1 a 5 en saturación 0.55 y el entronque con la QRO 200 en 0.72.
-- El corredor se satura cerca de **1 600 a 1 700 veh/h** por sentido. Una fase protegida de izquierda lo baja a 1 250. El fin de semana (1 500) queda en 0.89 y la feria (2 150) se satura con cualquier plan de tiempo fijo.
+La base es **flecha de izquierda protegida** en las bahías que marca OpenStreetMap (norte y sur a la vez, al inicio del ciclo). Es el dicho de un ciudadano y **está por confirmar** con un cronómetro; las izquierdas permitidas quedan como sensibilidad.
+
+- Entre semana, con 1 050 veh/h por sentido, un ciclo común de **80 s** deja los cruces 1 a 5 en saturación 0.66 a 0.68 y el entronque con la QRO 200 en 0.85.
+- **El fin de semana (1 500 veh/h) no cabe en ningún plan de tiempos fijos con flechas: saturación 1.11.** Coincide con la fila que se reporta. La feria (2 150) llega a 1.6. Con las izquierdas permitidas el fin de semana quedaría en 0.89.
+- El corredor se satura cerca de **1 250 veh/h** por sentido con flecha (1 450 sin proteger al peatón; 1 600 con izquierdas permitidas; 1 100 si gira 15 %).
 - La preempción para ambulancias ahorra poco en la ruta más probable (2 a 8 s en el cruce 1) y más solo si cruza los 6 cruces; por eso va en la fase 4, después de coordinar y proteger al peatón.
 - **Puente peatonal.** Un puente accesible exige de unos 230 a 380 m de recorrido (según elevación y pendiente), entre 4.8 y 7.6 veces el tiempo de cruzar a nivel. La NOM-004-SEDATU-2023 pide pasos a nivel donde hay semáforo, pero habla de *construir*, no de *retirar*. La propuesta es abrir primero una fase peatonal con botón y refugio, **contar** cuántos usan hoy el puente y solo entonces decidir con la SICT si se retira. Una fase peatonal dentro del cruce 2 cuesta unos 5 s de ciclo entre semana; un semáforo aparte en el sitio del puente quedaría dentro de la cola.
 
 ## Qué es dato, qué es supuesto y qué es ilustración
 
 - **Dato:** semáforos y calles de OpenStreetMap, normas y leyes citadas con artículo, cifras públicas de turismo y tránsito.
-- **Supuesto:** flujos por escenario, 8 % de vueltas a la izquierda, tope de espera peatonal de 60 s, velocidad de progresión de 45 km/h, ubicación y altura del puente (tomadas de una imagen de mapa; falta una foto o una visita).
+- **Supuesto:** flujos por escenario, 8 % de vueltas a la izquierda, tope de espera peatonal de 60 s, velocidad de progresión de 45 km/h, ubicación y altura del puente (tomadas de una imagen de mapa; falta una foto o una visita), y que cada bahía de izquierda tenga flecha en el orden descrito.
+- **Generado, no real:** las casas, los comercios y los árboles de la maqueta. OpenStreetMap casi no tiene contornos de edificios en esta zona, así que se generan sobre las calles reales (los hoteles, el súper, la gasolinera, las escuelas y la iglesia sí están en su lugar, pero con forma genérica).
 - **Ilustración:** en la maqueta, los lazos, las cámaras, los mensajes entre controladores, el botón y la ambulancia muestran la *lógica* de control. La «referencia» es el mismo plan con desfases al azar y sin detección, peatón ni preempción; **no es el estado actual**.
 
 ## Correrlo
@@ -41,13 +46,17 @@ Estudio y maqueta interactiva de los **6 cruces semaforizados** de la carretera 
 cd demo-3d
 npm install
 npm run build        # genera dist/app.js
-npm test             # 30 comprobaciones del simulador
+npm test             # 40 comprobaciones: tiempos del estudio, bahías y flecha, curva de la carretera
 python3 -m http.server 8000   # abrir http://localhost:8000/
 
 # estudio (necesita Python 3 y numpy)
 cd calculo && python3 calculo.py && python3 puente.py    # ~1 min
 cd ../demo-3d && python3 tools/exportar_planes.py        # actualiza los planes de la maqueta
 cd ../estudio && python3 construir_datos.py && python3 armar.py
+
+# paisaje: la línea de la carretera, calles y paso superior salen de un recorte de OpenStreetMap
+# (API 0.6 /map, bbox del tramo; sin datos personales) -> demo-3d/src/geo.js y datos/osm-escenografia.json
+cd ../demo-3d && python3 tools/preparar_osm.py mapa.osm
 ```
 
 ## Datos y atribución

@@ -1,13 +1,15 @@
 // Pruebas del motor (sin gráficos):  node tools/prueba-sim.mjs
 import { Sim, S } from "../src/sim.js";
 import { PLANES } from "../src/plans.js";
+import { P, centro, giro, aMundo, distEje } from "../src/marco.js";
+import { BAHIAS } from "../src/sim.js";
 let fallos = 0;
 const ok = (c, m) => { console.log((c ? "OK   " : "FALLA ") + m); if (!c) fallos++; };
 
 // 1) los intervalos de cada cruce suman C
 for (const [k, p] of Object.entries(PLANES)) for (const [i, r] of p.cr.entries()) {
   const n = i === 5 ? 2 : 1;
-  ok(Math.abs(r.Gm + r.y1 + r.ar1 + r.Gl + n * (r.y2 + r.ar2) - p.C) < 0.25, `plan ${k} cruce ${i + 1}: intervalos suman C=${p.C}`);
+  ok(Math.abs(r.Gi + 2 * (r.y1 + r.ar1) + r.Gm + r.Gl + n * (r.y2 + r.ar2) - p.C) < 0.25, `plan ${k} cruce ${i + 1}: intervalos suman C=${p.C}`);
 }
 // 2) convención del desfase: réplica de sim_lote (vehículo libre a 45 km/h) = valores del estudio
 function progresion(plan, offs, sentido) {
@@ -82,5 +84,36 @@ for (const esc of ["semana", "finde"]) {
   s.avanzar(1800);
   const st = s.stats();
   ok(st.nivel > 5, `peatones cruzaron en la fase peatonal (${st.nivel}), refugio ${st.refugio}`);
+}
+// 7) bahías de izquierda: existen donde marca el mapa, la flecha aparece y los autos giran con poses finitas
+{
+  const s = new Sim({ escenario: "semana" });
+  ok(!s.izqLane[0][0] && !!s.izqLane[1][0], "cruce 1: sin bahía hacia el norte y con bahía hacia el sur (OSM)");
+  ok(BAHIAS[0].filter(Boolean).length === 5 && BAHIAS[1].filter(Boolean).length === 3, "bahías: 5 hacia el norte y 3 hacia el sur");
+  let ag = 0, malPose = 0, maxCola = 0;
+  for (let k = 0; k < 6000; k++) {
+    s.paso(0.1);
+    if (s.ctrls[2].estado === "AG") ag++;
+    for (const d of [0, 1]) for (const L of s.izqLane[d]) if (L) {
+      maxCola = Math.max(maxCola, L.cars.length);
+      for (const c of L.cars) { const q = s.pose(L, c.u); if (!q.every(Number.isFinite)) malPose++; }
+    }
+  }
+  ok(ag > 100, `la flecha (AG) se enciende en el cruce 3 (${ag} décimas)`);
+  ok(s.M.izq > 20, `giros a la izquierda por bahía: ${s.M.izq}`);
+  ok(malPose === 0, "poses de la bahía finitas");
+  ok(maxCola <= 12, `cola máxima en la bahía razonable (${maxCola})`);
+}
+// 8) marco curvo: la línea es continua, avanza ~4 m por muestra y los cruces quedan separados como en el estudio
+{
+  let maxSalto = 0, minSalto = 1e9;
+  for (let s2 = -290; s2 < 1540; s2 += 4) { const a = centro(s2), b = centro(s2 + 4), d = Math.hypot(b[0] - a[0], b[1] - a[1]); maxSalto = Math.max(maxSalto, d); minSalto = Math.min(minSalto, d); }
+  ok(maxSalto < 5.2 && minSalto > 3.2, `línea central continua (el mapa remapea el chainage del estudio hasta ±8 %) (pasos de ${minSalto.toFixed(2)} a ${maxSalto.toFixed(2)} m)`);
+  const dist = (a, b) => Math.hypot(...[0, 1].map(k => centro(a)[k] - centro(b)[k]));
+  ok(Math.abs(dist(0, 322) - 322) < 25 && Math.abs(dist(659, 883) - 224) < 6, "distancias en línea recta entre cruces cercanas a las del estudio");
+  const q = P(7, 400), r = distEje(q[0], q[1]);
+  ok(Math.abs(r[0] - 7) < 0.8 && Math.abs(r[1] - 400) < 4.1, "P(x, s) y distEje son inversos");
+  const w = aMundo(0, -500, 0), h = giro(500);
+  ok(Math.abs(w[2] - h) < 1e-9, "aMundo suma el rumbo de la carretera");
 }
 process.exit(fallos ? 1 : 0);

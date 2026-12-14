@@ -16,7 +16,29 @@ export const LANE_X = [4.75, 8.25];                          // centro de carril
 export const STOP_BACK = 9;                                  // línea de alto de la carretera antes del eje del cruce (m)
 export const BRIDGE_S = 274;                                 // ubicación SUPUESTA del puente (m desde el cruce 1)
 export const WALK_MIN = 7;                                   // avance peatonal (NORMA, s)
-export const G_MAIN_MIN = 15, G_LAT_MIN = 7;
+export const G_MAIN_MIN = 15, G_LAT_MIN = 7, G_IZQ_MIN = 5;
+// Bahías de vuelta a la izquierda según OSM (turn:lanes = left|through|through). Índice = cruce 1..6.
+// Cruce 1: solo el sentido sur (el norte, de San Juan hacia Tequisquiapan, tiene 2 carriles sin bahía).
+export const BAHIAS = [[false, true, true, true, true, true], [true, false, true, true, false, false]];   // [NB, SB]
+export const POCKET_LEN = 75;                                // largo de la bahía (OSM: cuñas de 67 a 95 m)
+export const LEFT_X = 1.75;                                  // centro de la bahía respecto al eje (m)
+export const P_IZQ_JOIN = 0.14;                              // fracción de los autos del carril interior que gira a la izquierda en un cruce con bahía
+const LEFT_OUT = 60;                                         // tramo recto de salida por la calle lateral (m)
+const centroBahia = (d, c) => (c === 5 ? C6[d] : S[c]);
+// trayectoria de la vuelta (Bézier cuadrática) en (x, s): del alto, recto hasta la calle lateral y hacia afuera
+function trayIzq(d, c) {
+  const sc = centroBahia(d, c), sg = d === 0 ? 1 : -1;
+  const s0 = d === 0 ? sc - STOP_BACK : sc + STOP_BACK, st = d === 0 ? sc + 1.75 : sc - 1.75;
+  const P0 = [sg * LEFT_X, s0], P1 = [sg * LEFT_X, st], P2 = [-sg * 16, st];
+  const pts = []; let L = 0;
+  for (let k = 0; k <= 24; k++) {
+    const t = k / 24, a = (1 - t) * (1 - t), b = 2 * t * (1 - t), cc = t * t;
+    const q = [a * P0[0] + b * P1[0] + cc * P2[0], a * P0[1] + b * P1[1] + cc * P2[1]];
+    if (k) L += Math.hypot(q[0] - pts[k - 1][0], q[1] - pts[k - 1][1]);
+    pts.push([q[0], q[1], L]);
+  }
+  return { P0, P2, pts, L, s0, st, sg };
+}
 
 // calles laterales que alimentan la carretera (lado, carriles, cruce)
 export const LATERALES = [
@@ -53,12 +75,14 @@ class Ctrl {
     this.servir = [false, false];                    // fases laterales que se atenderán en este ciclo
     this.salto = 0;                                  // ciclos de lateral saltados (para la pantalla)
     this.latLanes = [sim.latLane(i, 0), sim.latLane(i, 1)];
+    this.izqCall = false; this.vacioIzq = 0;         // hay autos esperando la flecha izquierda
     this.hist = [];
   }
   // segundos que faltan para el verde de la carretera (para saber si a un peatón le alcanza)
   tHastaVerde() {
     const p = this.plan, e = this.estado;
     if (e === "MG") return 0;
+    if (e[0] === "A") return 1e3;                    // flecha izquierda: nadie cruza
     if (e === "MY") return p.y1 + p.ar1 + 1e3;
     if (e === "MR") return 1e3;
     if (e === "LG") return this.glFase() - this.tIn + p.y2 + p.ar2;
@@ -66,6 +90,7 @@ class Ctrl {
     return p.ar2 - this.tIn;
   }
   get plan() { return this.sim.plan.cr[this.i]; }
+  get tieneBahia() { return BAHIAS[0][this.i] || BAHIAS[1][this.i]; }
   get C() { return this.sim.plan.C; }
   get off() { return this.sim.offsets[this.i]; }
   glFase() { return this.plan.Gl / this.nLat; }
@@ -79,6 +104,7 @@ class Ctrl {
     const C = this.C, p = this.plan, nL = this.nLat, gl = this.glFase();
     const seq = [["MG", p.Gm], ["MY", p.y1], ["MR", p.ar1]];
     for (let k = 0; k < nL; k++) seq.push(["LG", gl, k], ["LY", p.y2, k], ["LR", p.ar2, k]);
+    if (this.tieneBahia && p.Gi > 0) seq.push(["AG", p.Gi], ["AY", p.y1], ["AR", p.ar1]);
     let tau = (((t - this.off) % C) + C) % C, acc = 0;
     for (const [e, d, k] of seq) {
       if (tau < acc + d) {
@@ -87,15 +113,21 @@ class Ctrl {
       }
       acc += d;
     }
-    this.hist.push([t - this.tIn, this.estado === "MG" ? 1 : 0]);
+    this.hist.push([t - this.tIn, this.estado === "MG" ? 1 : this.estado === "AG" ? 2 : 0]);
     this.forceOff = this.estado === "MG" ? t - this.tIn + p.Gm : this.proximoForceOff(t, 0) ;
     this.servir = [true, true];
     if (this.estado === "LG") this.pedAct = this.sim.opts.peaton;
+  }
+  // después de la fase lateral (o de la carretera si no hay lateral): flecha izquierda si hace falta, y si no, verde de la carretera
+  tras() {
+    const o = this.sim.opts;
+    if (!this.preempt && this.tieneBahia && this.plan.Gi > 0 && (!o.deteccion || this.izqCall)) this.irA("AG"); else this.irA("MG");
   }
   // semáforos que ve cada aproximación: "G","Y","R"
   cabezal(tipo, k) {
     const e = this.estado;
     if (tipo === "M") return e === "MG" ? "G" : e === "MY" ? "Y" : "R";
+    if (tipo === "A") return e === "AG" ? "G" : e === "AY" ? "Y" : "R";
     return e === "LG" && this.lat === k ? "G" : e === "LY" && this.lat === k ? "Y" : "R";
   }
   llamarPeaton() {
@@ -119,6 +151,12 @@ class Ctrl {
       this.latCall[k] = hay;
       this.vacio[k] = hay ? 0 : this.vacio[k] + dt;
     }
+    // ---- detección de la bahía de izquierda (cámara/lazo): hay un auto esperando o llegando
+    {
+      let hay = false;
+      for (const d of [0, 1]) { const L = sim.izqLane[d][this.i]; if (L) for (const c of L.cars) if (c.u > L.stopU - 40 && c.u < L.stopU + 3) { hay = true; break; } }
+      this.izqCall = hay; this.vacioIzq = hay ? 0 : this.vacioIzq + dt;
+    }
     // ---- preempción
     if (this.preempt) {
       const pr = this.preempt;
@@ -141,7 +179,7 @@ class Ctrl {
         if (this.tIn >= p.ar1) {
           if (pr) { this.irA("MG"); break; }
           let k = this.servir[0] ? 0 : (this.nLat > 1 && this.servir[1] ? 1 : -1);
-          if (k < 0) this.irA("MG"); else { this.lat = k; this.irA("LG"); }
+          if (k < 0) this.tras(); else { this.lat = k; this.irA("LG"); }
         }
         break;
       case "LG": {
@@ -162,16 +200,25 @@ class Ctrl {
         if (this.tIn >= p.ar2) {
           const k = this.lat + 1;
           if (!pr && k < this.nLat && this.servir[k]) { this.lat = k; this.irA("LG"); }
-          else this.irA("MG");
+          else this.tras();
         }
         break;
+      case "AG": {
+        let fin = this.tIn >= p.Gi;
+        if (o.deteccion && !fin) fin = this.tIn >= G_IZQ_MIN && this.vacioIzq >= 2.0;
+        if (pr && this.tIn >= 2) fin = true;
+        if (fin) this.irA("AY");
+        break;
+      }
+      case "AY": if (this.tIn >= p.y1) this.irA("AR"); break;
+      case "AR": if (this.tIn >= p.ar1) this.irA("MG"); break;
     }
     if (this.estado !== "LG") this.pedDisplay = "DW";
   }
   irA(e) {
     const o = this.sim.opts;
     this.estado = e; this.tIn = 0;
-    this.hist.push([this.sim.t, e === "MG" ? 1 : 0]);
+    this.hist.push([this.sim.t, e === "MG" ? 1 : e === "AG" ? 2 : 0]);
     if (this.hist.length > 500) this.hist.shift();
     if (e === "LG") {
       // la fase peatonal corre dentro del verde lateral: con botón, o siempre si el plan es fijo (recall)
@@ -218,7 +265,7 @@ export class Sim {
     this.pedNext = this.pedNext.map((_, i) => this.expoPed(i));
     this.id = 1;
     // métricas
-    this.M = { n: 0, demora: [], paradas: [], sinParar: [], porDir: [[], []], amb: [], pedEsperas: [], pedTPuente: [], pedTNivel: [], pedExpuestos: 0, pedPuente: 0, pedNivel: 0, pedRefugio: 0, salidas: 0, latDemora: [] };
+    this.M = { n: 0, demora: [], paradas: [], sinParar: [], porDir: [[], []], amb: [], pedEsperas: [], pedTPuente: [], pedTNivel: [], pedExpuestos: 0, pedPuente: 0, pedNivel: 0, pedRefugio: 0, salidas: 0, latDemora: [], izq: 0 };
     this.conteo = [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]];
     this.ventana = [];       // llegadas NB al cruce 1 (detección de plan)
     this.planDesde = 0; this.cicloN = -1;
@@ -275,7 +322,20 @@ export class Sim {
         }
       }
       L.stops.sort((a, b) => a.u - b.u);
+      L.bays = [];
       this.main[d].push(L); this.lanes.push(L);
+    }
+    // bahías de vuelta a la izquierda (u = 0 al inicio de la bahía)
+    this.izqLane = [[null, null, null, null, null, null], [null, null, null, null, null, null]];
+    for (let d = 0; d < 2; d++) for (let i = 0; i < 6; i++) {
+      if (!BAHIAS[d][i]) continue;
+      const tr = trayIzq(d, i), sc = centroBahia(d, i);
+      const sStop = d === 0 ? sc - STOP_BACK : sc + STOP_BACK;
+      const L = { tipo: "izq", dir: d, c: i, k: 0, tr, cars: [], stopU: POCKET_LEN, len: POCKET_LEN + tr.L + LEFT_OUT,
+                  stops: [{ u: POCKET_LEN, c: i, cab: "A", s: sStop }] };
+      this.izqLane[d][i] = L; this.lanes.push(L);
+      const uStart = d === 0 ? (sStop - POCKET_LEN) - DOM0 : DOM1 - (sStop + POCKET_LEN);   // dónde empieza la bahía en el carril interior
+      this.main[d][0].bays.push({ c: i, uStart, lane: L });
     }
     // laterales
     this.lat = LATERALES.map((l, idx) => {
@@ -299,6 +359,19 @@ export class Sim {
       const s = L.dir === 0 ? DOM0 + u : DOM1 - u;
       const x = (L.dir === 0 ? 1 : -1) * LANE_X[L.k];
       return [x, -s, L.dir === 0 ? 0 : Math.PI];
+    }
+    if (L.tipo === "izq") {
+      const tr = L.tr, sg = tr.sg;
+      if (u <= POCKET_LEN) return [sg * LEFT_X, -(tr.s0 - sg * (POCKET_LEN - u)), L.dir === 0 ? 0 : Math.PI];
+      const a = u - POCKET_LEN;
+      if (a <= tr.L) {
+        let k = 1; while (k < tr.pts.length - 1 && tr.pts[k][2] < a) k++;
+        const p0 = tr.pts[k - 1], p1 = tr.pts[k], f = (a - p0[2]) / Math.max(p1[2] - p0[2], 1e-6);
+        const x = p0[0] + f * (p1[0] - p0[0]), s = p0[1] + f * (p1[1] - p0[1]);
+        return [x, -s, Math.atan2(-(p1[0] - p0[0]), p1[1] - p0[1])];
+      }
+      // tramo recto hacia afuera por la calle lateral
+      return [tr.P2[0] - sg * (a - tr.L), -tr.st, sg > 0 ? Math.PI / 2 : -Math.PI / 2];
     }
     const l = LATERALES[L.idx];
     const s = S[l.c] + l.sOff;
@@ -375,6 +448,7 @@ export class Sim {
   }
   moverCarril(L, dt) {
     const cars = L.cars;
+    let pasan = null;
     for (let n = 0; n < cars.length; n++) {
       const c = cars[n], lead = n > 0 ? cars[n - 1] : null;
       const a = this.acel(L, c, lead);
@@ -382,6 +456,23 @@ export class Sim {
       c.v = Math.max(0, c.v + a * dt);
       c.u += c.v * dt;
       if (c.v < 0.5) { if (!c.parado) { c.parado = true; c.paradas++; } } else if (c.v > 2.5) c.parado = false;
+      if (c.xoff) { c.xoff *= Math.pow(0.5, dt / 0.55); if (Math.abs(c.xoff) < 0.01) c.xoff = 0; }
+      // el que va a girar a la izquierda se pasa a la bahía al llegar a su inicio
+      if (L.bays && L.bays.length && c.len < 6 && c.tipo === "car") for (const b of L.bays) {
+        if (c.u >= b.uStart && c.u < b.uStart + 12 && !(c.dec && c.dec[b.c])) {
+          (c.dec = c.dec || {})[b.c] = true;
+          if (this.rngV() < P_IZQ_JOIN) { (pasan = pasan || []).push([c, b]); }
+        }
+      }
+    }
+    if (pasan) for (const [c, b] of pasan) {
+      const last = b.lane.cars[b.lane.cars.length - 1];
+      if (last && last.u - last.len < 9) continue;                         // la bahía está llena: sigue de frente
+      cars.splice(cars.indexOf(c), 1);
+      c.xoff = (L.dir === 0 ? 1 : -1) * (LANE_X[0] - LEFT_X);
+      c.u = Math.max(0, c.u - b.uStart); c.lane = b.lane; c.izq = true; c.nLeft = 1;
+      b.lane.cars.push(c);
+      this.M.izq++;
     }
     // salida
     while (cars.length && cars[0].u > L.len) {
@@ -391,6 +482,7 @@ export class Sim {
   }
   salida(L, c) {
     const T = this.t - c.t0;
+    if (L.tipo === "izq") return;
     if (L.tipo === "main") {
       const demora = Math.max(0, T - (L.len - 0) / c.v0);
       this.M.demora.push(demora); this.M.paradas.push(c.paradas); this.M.sinParar.push(c.paradas === 0 ? 1 : 0);
@@ -607,7 +699,7 @@ export class Sim {
     return {
       demora: m(M.demora), paradas: m(M.paradas), sinParar: m(M.sinParar), n: M.salidas,
       demoraNB: m(M.porDir[0]), demoraSB: m(M.porDir[1]), lat: m(M.latDemora),
-      amb: M.amb.slice(), pedEspera: m(M.pedEsperas), tPuente: M.pedTPuente.length ? m(M.pedTPuente) : null, tNivel: M.pedTNivel.length ? m(M.pedTNivel) : null, expuestos: M.pedExpuestos, puente: M.pedPuente, nivel: M.pedNivel, refugio: M.pedRefugio,
+      amb: M.amb.slice(), pedEspera: m(M.pedEsperas), tPuente: M.pedTPuente.length ? m(M.pedTPuente) : null, tNivel: M.pedTNivel.length ? m(M.pedTNivel) : null, expuestos: M.pedExpuestos, puente: M.pedPuente, nivel: M.pedNivel, refugio: M.pedRefugio, izq: M.izq,
     };
   }
   // cola (vehículos detenidos) por aproximación principal en sentido norte y sur, en metros

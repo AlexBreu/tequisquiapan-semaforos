@@ -79,6 +79,7 @@ PORC_DIA_CON_COLA = 0.5                         # [SUPUESTO] parte del tránsito
 # Los cruces 1 y 6 reciben tránsito que viene de zona de 80 km/h (OSM: límite 80 a 34-84 m del alto): el
 # amarillo se calcula con esa velocidad, salvo que se alargue la zona de 50 (propuesta del plan).
 V_APROX = [80 / 3.6, 50 / 3.6, 50 / 3.6, 50 / 3.6, 50 / 3.6, 80 / 3.6]
+IZQ_BASE = "protegida"   # [TESTIMONIO, POR CONFIRMAR] hoy los semáforos de la carretera tienen flecha de izquierda: izquierdas juntas, luego rectos
 P_IZQ = 0.08           # [SUPUESTO] fracción de la aproximación que da vuelta a la izquierda (se varía 0.05-0.15)
 PED_ESPERA_MAX = 60.0  # [SUPUESTO] espera máxima tolerable de un peatón (s); más allá se cruza en rojo
 TC_IZQ, TF_IZQ = 4.1, 2.2   # [PRÁCTICA HCM, valores típicos, no abiertos en esta sesión] brecha crítica y de seguimiento
@@ -112,7 +113,7 @@ def cap_izq_permitida(q_frente, g, C):
     return cap_verde * g / C + 2 * 3600 / C     # + 2 vehículos por ciclo que salen al final del verde
 
 
-def evaluar(i, C, q_main, q_lat, ped, q_opp=None, p_izq=P_IZQ, izq="permitida", q_lat6=None, fases6=2, carriles6=CARR6):
+def evaluar(i, C, q_main, q_lat, ped, q_opp=None, p_izq=P_IZQ, izq=IZQ_BASE, q_lat6=None, fases6=2, carriles6=CARR6):
     """Un cruce: carretera (pico) + lateral(es) + peatón + vueltas izquierdas."""
     if q_opp is None:
         q_opp = q_main * 0.49 / 0.51
@@ -192,7 +193,7 @@ def costo(r, q_main, q_lat):
     return q_main * r["dm"] + q_lat * r["dl"]
 
 
-def mejor_ciclo_comun(q_main, q_lat, ped, q_opp=None, p_izq=P_IZQ, izq="permitida", q_lat6=None, fases6=2, carriles6=CARR6):
+def mejor_ciclo_comun(q_main, q_lat, ped, q_opp=None, p_izq=P_IZQ, izq=IZQ_BASE, q_lat6=None, fases6=2, carriles6=CARR6):
     """Un solo ciclo para los 6 cruces (necesario para coordinar)."""
     opciones = []
     for C in range(C_MIN, C_MAX + 1, 5):
@@ -437,7 +438,7 @@ def correr():
 
     # --- 5c. variantes del umbral (peatón en dos etapas, tope 60 s, lateral 250)
     var = {}
-    for nombre, kw in (("base", {}), ("cruce6_una_fase", {"fases6": 1}), ("izq_protegida_8", {"izq": "protegida"}), ("izq_protegida_15", {"izq": "protegida", "p_izq": 0.15})):
+    for nombre, kw in (("base", {}), ("izq_permitida", {"izq": "permitida"}), ("cruce6_una_fase", {"fases6": 1}), ("izq_protegida_8", {"izq": "protegida"}), ("izq_protegida_15", {"izq": "protegida", "p_izq": 0.15})):
         ult = None
         for qp in range(400, 3400, 50):
             if mejor_ciclo_comun(qp, 250, "dos", qp * 0.45 / 0.55, q_lat6=LAT6_ANCLA * qp / 1050, **kw)["saturado"]:
