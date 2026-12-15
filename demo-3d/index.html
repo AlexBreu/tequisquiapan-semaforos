@@ -116,10 +116,10 @@ body:not(.ing) .solo-ing{display:none}
   .vert #cabeceras .a{top:34px}
 }
 /* celular vertical: la vista comparada se parte en dos filas */
-.vert.comparar::after{left:0;right:0;top:50%;bottom:auto;width:auto;height:2px}
+.vert.comparar::after{left:0;right:0;top:calc(var(--vis,100vh)/2);bottom:auto;width:auto;height:2px}
 .vert.comparar #cabeceras{display:block;top:0;bottom:0}
 .vert #cabeceras div{position:absolute;left:0;right:0;padding-left:10px}
-.vert #cabeceras .a{top:52px} .vert #cabeceras .b{top:calc(50% + 8px)}
+.vert #cabeceras .a{top:34px} .vert #cabeceras .b{top:calc(var(--vis,100vh)/2 + 6px)}
 @media (max-width:1100px) and (min-width:761px){ #der{width:290px} }
 </style>
 </head>

@@ -42,16 +42,17 @@ const est = { vista: "pro", velocidad: 1, ing: false, etiquetas: true, auto: fal
 const VISTAS = {
   general: { p: [-110, 120, 120], t: [0, 0, -380], n: "Vista general", r: true, v: { p: [-40, 150, 260], t: [0, 0, -420] } },
   todo: { p: [-120, 330, 330], t: [0, 0, -640], n: "Todo el tramo", r: true, v: { p: [-30, 420, 560], t: [0, 0, -700] } },
-  enlace: { p: [90, 95, -250], t: [0, 0, -540], n: "Enlace entre controladores" },
+  enlace: { p: [90, 95, -250], t: [0, 0, -540], n: "Enlace entre controladores", v: { p: [28, 105, -190], t: [0, 0, -500] } },
   c1: { p: [95, 34, 150], t: [0, 2, -10], n: "La curva del primer cruce" },
   c2: { p: [-95, 42, -218], t: [0, 3, -300], n: "Cruce 2 y puente" },
-  c3: { p: [75, 34, -330], t: [0, 2, -440], n: "Centro: cruces 2 y 3" },
-  c6: { p: [120, 55, -1130], t: [0, 4, -1233], n: "Entronque QRO 200" },
-  puente: { p: [-52, 22, -205], t: [0, 4, -255], n: "Puente peatonal" },
+  c3: { p: [75, 34, -330], t: [0, 2, -440], n: "Centro: cruces 2 y 3", v: { p: [24, 28, -250], t: [0, 0, -420] } },
+  antesdespues: { p: [75, 34, -330], t: [0, 2, -440], n: "Antes y después", v: { p: [16, 17, -284], t: [2, 0, -378] } },
+  c6: { p: [120, 55, -1130], t: [0, 4, -1233], n: "Entronque QRO 200", v: { p: [58, 62, -1075], t: [0, 2, -1215] } },
+  puente: { p: [-52, 22, -205], t: [0, 4, -255], n: "Puente peatonal", v: { p: [4, 24, -160], t: [0, 3, -282] } },
   poste: { p: [14, 8.5, -420], t: [-4, 1, -470], n: "Cámara del poste" },
   flecha: { p: [7, 5.2, -408], t: [1.75, 5.2, -430], n: "Flecha de izquierda" },
   boton: { p: [27, 5, -290], t: [12.4, 1.6, -314], n: "Botón peatonal" },
-  refugio: { p: [-24, 8, -296], t: [0, 0.6, -316], n: "Refugio del camellón" },
+  refugio: { p: [-24, 8, -296], t: [0, 0.6, -316], n: "Refugio del camellón", v: { p: [-18, 13, -280], t: [0, 0, -318] } },
   lazos: { p: [26, 17, -392], t: [4, 1, -432], n: "Lazos y cámaras" },
   dosCruces: { p: [-85, 40, -300], t: [0, 2, -382], n: "Carranza y Juárez" },
 };
@@ -62,10 +63,12 @@ const aRecta = d => new THREE.Vector3(R0[0] + RT[0] * -d[2] + -RT[1] * d[0], d[1
 const aMundoV = (d, recta = false) => recta ? aRecta(d) : new THREE.Vector3(...aMundo3(d[0], d[1], d[2]));
 let tween = null;
 // en pantallas angostas (celular vertical) la cámara se aleja para que quepa el ancho de la calle
-function proporcionVista() { const w = innerWidth, h = innerHeight; return (w < h && est.vista === "cmp") ? w / (h / 2) : w / h; }
+// VIS: alto (px CSS) de la zona del 3D que queda libre arriba de la tarjeta del recorrido en celular vertical
+let VIS = innerHeight;
+function proporcionVista() { const w = innerWidth, h = innerHeight; return (w < h && est.vista === "cmp") ? w / (VIS / 2) : (w < h ? w / VIS : w / h); }
 function irA(v, seg = 2.4) {
   let d = typeof v === "string" ? VISTAS[v] : v;
-  const asp = proporcionVista(), vert = asp < 1 && d.v;          // en vertical, las panorámicas de todo el tramo usan su variante alargada
+  const asp = proporcionVista(), vert = innerWidth < innerHeight && d.v;          // en vertical, las panorámicas de todo el tramo usan su variante alargada
   const dd = vert ? Object.assign({}, d, d.v) : d;
   const t1 = aMundoV(dd.t, d.r), p1 = aMundoV(dd.p, d.r);
   const f = !vert && asp < 1.3 ? Math.min(2.4, 1.3 / asp) : 1;
@@ -196,13 +199,13 @@ const PASOS = [
   { t: "Cruzar en dos etapas", v: "refugio", o: { puente: false }, marca: { pos: [0, 2.6, -316], txt: "Refugio del camellón" },
     f() { pulsarBoton(1); setTimeout(() => pulsarBoton(1), 4000); },
     d: "El camellón sirve de refugio: el peatón cruza media calle, espera ahí protegido y termina en la siguiente ventana. Esto evita exponerse entre autos y mantiene corto el avance peatonal. El desfase entre las dos mitades aún hay que diseñarlo con el controlador." },
-  { t: "Ambulancia: el aviso", v: "todo", o: { ing: true, puente: false }, dur: 15, f() { ambulancia(0); },
+  { t: "Ambulancia: el aviso", v: "general", o: { ing: true, puente: false }, dur: 15, f() { ambulancia(0); },
     d: "La ambulancia sale con su equipo de aviso. Cada controlador recibe la señal y se prepara. La cámara la sigue: arrastra la vista cuando quieras soltarla. Las esferas rojas son el aviso viajando entre cruces." },
   { t: "Ambulancia: abren el paso", v: null, o: { ing: true, puente: false }, dur: 14,
     d: "Antes de que llegue, cada controlador termina su fase, da amarillo y todo rojo, y abre el verde de la carretera. Los autos del carril interior se orillan. Pasada la ambulancia, la coordinación se recupera en el siguiente ciclo." },
   { t: "El entronque con la QRO 200", v: "c6", o: { puente: false }, marca: { pos: "paso", txt: "Paso superior (QRO 200)" },
     d: "Aquí el paso superior de la QRO 200 cruza por encima de la carretera, con la traza real del mapa. Abajo, el entronque tiene dos cruces a nivel a 23 m uno del otro y, según el mapa, bahía de izquierda hacia el norte. Es el cruce más cargado y el que fija el ciclo del corredor. Un testimonio habla de flechas también en los conectores; la maqueta no las dibuja." },
-  { t: "Antes y después", v: "c3", o: { vista: "cmp", puente: false },
+  { t: "Antes y después", v: "antesdespues", o: { vista: "cmp", puente: false },
     d: "Misma demanda y mismos autos en ambos lados. Referencia (arriba o izquierda): semáforos sin coordinar, sin detección ni prioridad; no es el estado actual, que no se ha medido. Propuesta (abajo o derecha): onda verde, lazos y prioridad." },
   { t: "Fin de semana", v: "general", o: { esc: "finde", puente: false },
     d: "Con flecha de izquierda, el fin de semana queda al límite. Sin fase peatonal cabe con un ciclo largo, de 115 s (saturación 0,94). Con fase peatonal en dos etapas y un tope de 60 s de espera (un supuesto), se satura: 1,11, y la fila crece. Cuánta espera se tolera al peatón decide el resultado." },
@@ -413,20 +416,25 @@ function cuadro(ahora) {
   const dtReal = Math.min(0.1, (ahora - ultimo) / 1000); ultimo = ahora;
   tick(dtReal);
   vRef.actualizar(simRef.t, dtReal, est.ing); vPro.actualizar(simPro.t, dtReal, est.ing);
-  const w = renderer.domElement.width, h = renderer.domElement.height;
+  const w = renderer.domElement.width, h = renderer.domElement.height, vert = w < h, dpr = h / innerHeight;
+  let vis = h;
+  if (vert && est.tour) vis = Math.max(h * 0.3, Math.min(h, $("tour").getBoundingClientRect().top * dpr - 8 * dpr));   // sobre la tarjeta del recorrido
+  VIS = vis / dpr; document.body.style.setProperty("--vis", VIS + "px");
   if (est.vista === "cmp") {
-    renderer.setScissorTest(true);
-    if (w < h) {   // celular vertical: referencia arriba, propuesta abajo
-      cam.aspect = w / (h / 2); cam.updateProjectionMatrix();
-      renderer.setViewport(0, h / 2, w, h / 2); renderer.setScissor(0, h / 2, w, h / 2); renderer.render(A.e, cam);
-      renderer.setViewport(0, 0, w, h / 2); renderer.setScissor(0, 0, w, h / 2); renderer.render(B.e, cam);
+    renderer.setScissorTest(true); cam.clearViewOffset();
+    if (w < h) {   // celular vertical: referencia arriba, propuesta abajo, las dos sobre la tarjeta
+      const ph = vis / 2; cam.aspect = w / ph; cam.updateProjectionMatrix();
+      renderer.setViewport(0, h - ph, w, ph); renderer.setScissor(0, h - ph, w, ph); renderer.render(A.e, cam);
+      renderer.setViewport(0, h - 2 * ph, w, ph); renderer.setScissor(0, h - 2 * ph, w, ph); renderer.render(B.e, cam);
     } else {
       renderer.setViewport(0, 0, w / 2, h); renderer.setScissor(0, 0, w / 2, h); cam.aspect = w / 2 / h; cam.updateProjectionMatrix(); renderer.render(A.e, cam);
       renderer.setViewport(w / 2, 0, w / 2, h); renderer.setScissor(w / 2, 0, w / 2, h); renderer.render(B.e, cam);
     }
     renderer.setScissorTest(false);
   } else {
-    renderer.setViewport(0, 0, w, h); cam.aspect = w / h; cam.updateProjectionMatrix();
+    renderer.setViewport(0, 0, w, h); cam.aspect = w / h;
+    if (vert && vis < h - 2) cam.setViewOffset(w, h, 0, (h - vis) / 2, w, h); else cam.clearViewOffset();   // el objetivo queda centrado en la zona libre
+    cam.updateProjectionMatrix();
     renderer.render(est.vista === "ref" ? A.e : B.e, cam);
   }
   proyectar();
