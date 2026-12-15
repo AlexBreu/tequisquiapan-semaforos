@@ -434,7 +434,7 @@ function trayectoResultado() {
     + (ahorro >= 1 ? `Con la propuesta llegas ${Math.round(ahorro)} s antes. ` : ahorro <= -1 ? `Esta vez la propuesta tardó ${Math.round(-ahorro)} s más. ` : "Esta vez llegan casi juntos. ")
     + `Un solo auto no es un promedio: cambia con cada llegada.` + (TR.hist.length > 1 ? ` Promedio de tus ${TR.hist.length} trayectos: ${prom >= 0 ? "la propuesta llega" : "la propuesta tarda"} ${Math.abs(Math.round(prom))} s ${prom >= 0 ? "antes" : "más"}.` : "")
     + (est.esc === "feria" ? " En feria el corredor ya está saturado con o sin propuesta: ahí los semáforos solos no bastan." : "")
-    + ` La referencia son semáforos sin coordinar ni detectar, con desfases al azar: no es el estado actual de Tequisquiapan.`;
+    + ` La referencia son semáforos sin coordinar ni detectar, con desfases sorteados (el sorteo más cercano al promedio de 24): no es el estado actual de Tequisquiapan.`;
   trayPanel("Llegaste", txt, [{ a: "otro", t: "Otro trayecto", p: 1 }, { a: "cambia", t: "Cambiar de sentido" }, { a: "x", t: "Salir" }]);
 }
 $("tray-f").onclick = e => {
@@ -521,7 +521,7 @@ function cuadro(ahora) {
   requestAnimationFrame(cuadro);
   const dtReal = Math.min(0.1, (ahora - ultimo) / 1000); ultimo = ahora;
   tick(dtReal);
-  vRef.actualizar(simRef.t, dtReal, est.ing); vPro.actualizar(simPro.t, dtReal, est.ing);
+  vRef.actualizar(simRef.t, dtReal, false); vPro.actualizar(simPro.t, dtReal, est.ing || TR.on);   // la referencia no tiene lazos, cámaras ni enlace: la capa solo va en la propuesta (y siempre en «Tu trayecto»)
   const w = renderer.domElement.width, h = renderer.domElement.height, vert = w < h, dpr = h / innerHeight;
   let vis = h;
   const tarjeta = est.tour ? $("tour") : TR.on ? $("tray") : null;

@@ -17,6 +17,7 @@ export const STOP_BACK = 9;                                  // línea de alto d
 export const BRIDGE_S = S[1] - 12 - 72;                      // ubicación SUPUESTA del tablero (m desde el cruce 1): todo el puente queda del lado de San Juan del Río, sus rampas terminan 12 m antes de V. Carranza
 export const WALK_MIN = 7;                                   // avance peatonal (NORMA, s)
 export const G_MAIN_MIN = 15, G_LAT_MIN = 7, G_IZQ_MIN = 5;
+const REF_OFF = { semana: [0, 19, 26, 55, 24, 28], finde: [0, 20, 28, 59, 25, 29], feria: [0, 20, 28, 59, 25, 29] };   // desfases de la referencia (ver calcOffsets); la feria usa los del fin de semana: mismo ciclo (85 s)
 // Bahías de vuelta a la izquierda según OSM (turn:lanes = left|through|through). Índice = cruce 1..6.
 // Cruce 1: solo el sentido sur (el norte, de San Juan hacia Tequisquiapan, tiene 2 carriles sin bahía).
 export const BAHIAS = [[false, true, true, true, true, true], [true, false, true, true, false, false]];   // [NB, SB]
@@ -297,12 +298,14 @@ export class Sim {
     this.offsets = this.calcOffsets(this.planKey);
     for (const c of this.ctrls) if (c.estado === "MG") c.forceOff = c.proximoForceOff(this.t, G_MAIN_MIN);
   }
-  // desfases: coordinados (estudio) o al azar (referencia sin coordinar), con la semilla fija
+  // desfases: coordinados (los del estudio) o, en la referencia sin coordinar, un sorteo al azar REPRESENTATIVO.
+  // Un solo sorteo cualquiera puede salir muy bueno o muy malo en un sentido (el sorteo que se usaba antes daba +50 % de demora
+  // hacia el norte, a más de 2 desviaciones del promedio). Se tomó el sorteo más cercano al promedio de 24 sorteos en AMBOS
+  // sentidos (demora entre semana: norte 146 s y sur 160 s contra promedios de 142 y 156; fin de semana: 233 y 213 contra 238 y 202).
   calcOffsets(key) {
     const pl = PLANES[key];
     if (this.opts.coordinar) return pl.off.slice();
-    const r = rng32(this.opts.semilla + 999);
-    return pl.off.map((_, i) => (i === 0 ? 0 : Math.floor(r() * pl.C)));
+    return (REF_OFF[key] || REF_OFF.finde).slice();
   }
   msg(de, a, tipo, texto) {
     this.msgs.push({ de, a, tipo, texto, t: this.t });
