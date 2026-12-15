@@ -96,6 +96,8 @@ body.panel-cerrado #panel,body.en-tour #panel,body.en-tour #der{display:none}
 #tour .fila{gap:6px}
 #tour-d{max-height:34vh;overflow:auto}
 body.final #tour-libre{display:none}
+#tour-datos{display:none;text-decoration:none;color:inherit;white-space:nowrap}
+body.final #tour-datos{display:inline-block}
 body:not(.final) #tour-libre{display:inline-block}
 body:not(.ing) .solo-ing{display:none}
 @media (max-width:760px){
@@ -109,7 +111,7 @@ body:not(.ing) .solo-ing{display:none}
   #tour-t{font-size:16px}
   #tour-d{font-size:13px;line-height:1.38}
   #tour .btn{padding:6px 9px;font-size:13px}
-  #tour-libre{flex:1}
+  #tour-libre,#tour-datos{flex:1;text-align:center}
   #osm{right:auto;left:8px;top:6px;bottom:auto;font-size:9px;max-width:60vw;text-align:left}
   body.en-tour #sup{top:auto;bottom:auto;display:none}
   #cabeceras span{font-size:11px;padding:3px 9px}
@@ -223,7 +225,7 @@ body:not(.ing) .solo-ing{display:none}
 
 <div id="tour" class="glass">
   <div id="tour-t"></div><div id="tour-d"></div>
-  <div class="fila"><button class="btn" id="tour-ant" aria-label="Paso anterior">←</button><button class="btn" id="tour-pausa" aria-label="Pausar el recorrido">❚❚</button><button class="btn princ" id="tour-sig">Siguiente →</button><button class="btn" id="tour-libre">Explorar libre</button><button class="btn" id="tour-x" aria-label="Cerrar el recorrido">✕</button></div>
+  <div class="fila"><button class="btn" id="tour-ant" aria-label="Paso anterior">←</button><button class="btn" id="tour-pausa" aria-label="Pausar el recorrido">❚❚</button><button class="btn princ" id="tour-sig">Siguiente →</button><button class="btn" id="tour-libre">Explorar libre</button><a class="btn" id="tour-datos" href="../estudio/" target="_blank" rel="noopener">Datos duros ↗</a><button class="btn" id="tour-x" aria-label="Cerrar el recorrido">✕</button></div>
   <div id="tour-barra"></div>
 </div>
 
