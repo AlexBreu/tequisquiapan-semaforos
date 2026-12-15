@@ -195,7 +195,7 @@ export function construirMundo() {
     let run = [];
     const vaciar = () => { if (run.length >= 2) { via.cinta(run, c.w, 0.05, cuerpo); if (c.k === "residential" || c.k === "tertiary" || c.k === "unclassified") { const izq = [], der = []; for (let i = 0; i < run.length; i++) { const a = run[Math.max(0, i - 1)], b = run[Math.min(run.length - 1, i + 1)]; let dx = b[0] - a[0], dz = b[1] - a[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; const o = c.w / 2 + 0.6; izq.push([run[i][0] + dz * o, run[i][1] - dx * o]); der.push([run[i][0] - dz * o, run[i][1] + dx * o]); } via.cinta(izq, 1.2, 0.07, ACERA); via.cinta(der, 1.2, 0.07, ACERA); } } run = []; };
     for (const p of pts) {
-      const near = distEje(p[0], p[1])[0] < 20.5 || cercaStub(p[0], p[1]);
+      const near = distEje(p[0], p[1])[0] < 12.8 || cercaStub(p[0], p[1]);   // las calles llegan hasta el borde de la calzada dibujada (medio ancho ~12 m)
       if (near) vaciar(); else run.push(p);
       if (!near && c.k !== "primary_link" && c.k !== "tertiary_link" && c.k !== "track") calleSamples.push({ p, w: c.w });
     }

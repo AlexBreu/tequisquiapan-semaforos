@@ -5,7 +5,7 @@ Uso:  python3 tools/preparar_osm.py mapa.osm
   (mapa.osm = https://api.openstreetmap.org/api/0.6/map?bbox=-99.9040,20.5140,-99.8930,20.5340)
 Escribe ../datos/osm-escenografia.json y src/geo.js.
 
-Qué conserva: la línea central de la carretera (reparametrizada para que los 6 cruces caigan en las
+Qué conserva: la línea central de la carretera (reparametrizada, con los cruces proyectados sobre ella, para que los 6 caigan en las
 distancias del estudio), calles, puentes, áreas y puntos de interés SIN nombre, teléfono, sitio web ni marca.
 Casi no hay edificios en OSM en esta zona (~9): las casas de la maqueta se generan sobre la trama real.
 Datos © colaboradores de OpenStreetMap, ODbL 1.0.
@@ -77,7 +77,14 @@ grupos = {0: ["1205699878", "1205700015"], 1: ["3259088447", "3259088448"], 2: [
 arcos = []
 for c in range(6):
     pts = [xy(n) for n in grupos[c]]; cx, cy = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
-    k = min(range(len(sm)), key=lambda j: math.hypot(sm[j][0] - cx, sm[j][1] - cy)); arcos.append(arc[k])
+    # arco del punto de la línea MÁS CERCANO (proyección sobre el segmento, no el vértice más cercano: la línea tiene vértices cada decenas de metros)
+    mejor = (1e18, 0.0)
+    for j in range(len(sm) - 1):
+        ax_, ay_ = sm[j]; bx_, by_ = sm[j + 1]; dx_, dy_ = bx_ - ax_, by_ - ay_; L2 = dx_ * dx_ + dy_ * dy_
+        t_ = max(0, min(1, ((cx - ax_) * dx_ + (cy - ay_) * dy_) / L2)) if L2 else 0
+        d_ = math.hypot(cx - ax_ - t_ * dx_, cy - ay_ - t_ * dy_)
+        if d_ < mejor[0]: mejor = (d_, arc[j] + t_ * math.sqrt(L2))
+    arcos.append(mejor[1])
 # s de la maqueta -> arco: lineal por tramos entre cruces; fuera del tramo, pendiente 1
 def s_a_arco(s):
     if s <= S_SIM[0]: return arcos[0] + (s - S_SIM[0])
@@ -99,7 +106,7 @@ def dist_eje(X, Z):
 # ---------------------------------------------------------------- calles
 CLASE = {"residential": 6.0, "service": 4.6, "tertiary": 8.0, "secondary": 9.0, "unclassified": 6.5, "living_street": 5.0,
          "track": 3.2, "pedestrian": 4.0, "tertiary_link": 5.5, "primary_link": 5.5, "primary": 8.0, "path": 2.0, "footway": 1.6}
-calles = []
+calles = []; ids_calles = []
 for i, (tg, nd) in ways.items():
     hw = tg.get("highway")
     if hw not in CLASE or tg.get("name") == NAME or tg.get("bridge"): continue
@@ -107,7 +114,44 @@ for i, (tg, nd) in ways.items():
     if hw in ("footway", "path") and tg.get("footway") not in ("crossing", None): continue
     if not any(dist_eje(*W(p)) < 700 for p in pts[::max(1, len(pts) // 4)]): continue
     pts = dp(pts, 1.2)
-    calles.append(dict(k=hw, w=CLASE[hw], p=[list(W(p)) for p in pts], u=1 if tg.get("oneway") == "yes" else 0))
+    calles.append(dict(k=hw, w=CLASE[hw], p=[list(W(p)) for p in pts], u=1 if tg.get("oneway") == "yes" else 0)); ids_calles.append((i, tg.get("name") or "(sin nombre)"))
+# ---------------------------------------------------------------- calles que casi llegan a la carretera
+# En OSM varias calles de los cruces 1 a 5 terminan antes de tocar la calzada (6 a 25 m). Solo en el DIBUJO se prolongan hasta el borde
+# para que no floten; no cambia el mapa ni el estudio. Se listan en datos/osm-calles-sin-conectar.txt para corregirlas en OSM.
+EDGE = 11.7                                                                  # medio ancho de la calzada dibujada (m)
+def proy(p):
+    mejor = (1e18, 0, None)
+    for i in range(len(cl) - 1):
+        a, b = cl[i], cl[i + 1]; dx, dz = b[0] - a[0], b[1] - a[1]; L2 = dx * dx + dz * dz
+        t = max(0, min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / L2)) if L2 else 0
+        q = (a[0] + t * dx, a[1] + t * dz); d = math.hypot(p[0] - q[0], p[1] - q[1])
+        if d < mejor[0]: mejor = (d, S0 + DS * (i + t), q)
+    return mejor
+prolongadas = []; lista = []
+for c, (wid, wnom) in zip(calles, ids_calles):
+    if c["k"] in ("footway", "path"): continue
+    for fin in (0, -1):
+        pts_ = c["p"]; e = pts_[fin]; v = pts_[fin - 1] if fin == 0 else pts_[-2]
+        if fin == 0: v = pts_[1]
+        d0, s0, q = proy(e)
+        cr = next((k for k in range(5) if abs(s0 - S_SIM[k]) < 45), 9) if -100 < s0 < 1170 else None   # 9 = entre cruces
+        if cr is None or not (EDGE + 1.0 < d0 <= EDGE + 30): continue
+        ux, uz = e[0] - v[0], e[1] - v[1]; n = math.hypot(ux, uz)
+        if n < 1e-6: continue
+        ux, uz = ux / n, uz / n
+        hx, hz = q[0] - e[0], q[1] - e[1]; hn = math.hypot(hx, hz) or 1
+        if (ux * hx + uz * hz) / hn < 0.5: continue                          # no apunta hacia la carretera: es un fondo de saco
+        t = 0.0
+        while t < 40 and proy((e[0] + ux * t, e[1] + uz * t))[0] > EDGE - 1.0: t += 0.5
+        pts_[fin if fin == -1 else 0] = [round(e[0] + ux * t, 1), round(e[1] + uz * t, 1)]
+        prolongadas.append((cr + 1, round(s0), round(d0 - EDGE, 1), c["k"]))
+        lista.append((round(s0), wid, wnom, c["k"], round(d0 - EDGE, 1)))
+print("calles prolongadas hasta la calzada:", len(prolongadas))
+(AQUI.parent / "datos" / "osm-calles-sin-conectar.txt").write_text(
+    "Calles de OpenStreetMap cuyo extremo queda cerca de la carretera pero a MÁS de 1 m de la calzada.\n"
+    "En el dibujo de la maqueta se prolongan hasta el borde; en OSM conviene unirlas al nodo de la calzada si de verdad se conectan.\n"
+    "Columnas: metros desde el cruce 1 | vía (openstreetmap.org/way/ID) | nombre | tipo | hueco aprox. al borde dibujado (m)\n"
+    + "\n".join("%5d  way/%s  %s  %s  %.1f m" % (a, b, c, d, e) for a, b, c, d, e in sorted(lista)) + "\n", encoding="utf-8")
 # ---------------------------------------------------------------- puentes (QRO 200 sobre la carretera)
 puentes = []
 for i, (tg, nd) in ways.items():
@@ -140,7 +184,7 @@ for i, (tg, nd) in ways.items():
         agua.append(dict(k=tg["waterway"], p=[list(W(p)) for p in dp([xy(n) for n in nd], 1.5)]))
 
 out = dict(cl=dict(s0=S0, ds=DS, p=[list(p) for p in cl]), calles=calles, puentes=puentes, qro=qro, areas=areas, pois=pois, agua=agua,
-           fuente="© colaboradores de OpenStreetMap (ODbL 1.0), recorte del 14-dic-2026; sin nombres ni datos de contacto")
+           fuente="© colaboradores de OpenStreetMap (ODbL 1.0), recorte del 15-dic-2026; sin nombres ni datos de contacto")
 (AQUI.parent / "datos" / "osm-escenografia.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 (AQUI / "src" / "geo.js").write_text("// GENERADO por tools/preparar_osm.py. Datos © colaboradores de OpenStreetMap (ODbL 1.0).\nexport const GEO = " + json.dumps(out, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")
 print("calles", len(calles), "puentes", len(puentes), "qro", len(qro), "areas", len(areas), "pois", len(pois), "agua", len(agua), "centro", len(cl))

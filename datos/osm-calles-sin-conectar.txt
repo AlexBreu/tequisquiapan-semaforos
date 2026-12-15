@@ -1,0 +1,13 @@
+Calles de OpenStreetMap cuyo extremo queda cerca de la carretera pero a MÁS de 1 m de la calzada.
+En el dibujo de la maqueta se prolongan hasta el borde; en OSM conviene unirlas al nodo de la calzada si de verdad se conectan.
+Columnas: metros desde el cruce 1 | vía (openstreetmap.org/way/ID) | nombre | tipo | hueco aprox. al borde dibujado (m)
+  -58  way/912655162  (sin nombre)  service  3.1 m
+  -29  way/915400458  (sin nombre)  service  3.1 m
+   -4  way/912631188  Calle Niños Héroes  residential  24.6 m
+    5  way/912631189  Calle Niños Héroes  residential  19.1 m
+   34  way/912655154  (sin nombre)  service  17.1 m
+   41  way/912655155  (sin nombre)  service  4.1 m
+  442  way/418878637  Calle Juárez Poniente  residential  8.6 m
+  446  way/1444780625  Calle Juárez Poniente  tertiary  6.0 m
+  646  way/1444780630  Calle Fuentesillas  residential  11.3 m
+  663  way/418878631  Calle General Lucio Blanco  residential  5.5 m
