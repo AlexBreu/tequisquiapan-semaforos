@@ -129,7 +129,7 @@ def proy(p):
     return mejor
 prolongadas = []; lista = []
 for c, (wid, wnom) in zip(calles, ids_calles):
-    if c["k"] in ("footway", "path"): continue
+    if c["k"] in ("footway", "path", "service"): continue          # los accesos (service) no se prolongan ni se listan: no son calles
     for fin in (0, -1):
         pts_ = c["p"]; e = pts_[fin]; v = pts_[fin - 1] if fin == 0 else pts_[-2]
         if fin == 0: v = pts_[1]

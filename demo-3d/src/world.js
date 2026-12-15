@@ -191,13 +191,14 @@ export function construirMundo() {
       for (let k = 0; k < n; k++) pts.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]);
     }
     pts.push(c.p[c.p.length - 1]);
-    const cuerpo = c.k === "residential" || c.k === "service" || c.k === "living_street" || c.k === "pedestrian" || c.k === "unclassified" ? ADOQ : c.k === "track" ? 0xb9a57e : CALLE;
+    // las vías `service` son accesos de autos a gasolineras, plazas y estacionamientos: asfalto, sin casas a los lados
+    const cuerpo = c.k === "residential" || c.k === "living_street" || c.k === "pedestrian" || c.k === "unclassified" ? ADOQ : c.k === "track" ? 0xb9a57e : CALLE;
     let run = [];
     const vaciar = () => { if (run.length >= 2) { via.cinta(run, c.w, 0.05, cuerpo); if (c.k === "residential" || c.k === "tertiary" || c.k === "unclassified") { const izq = [], der = []; for (let i = 0; i < run.length; i++) { const a = run[Math.max(0, i - 1)], b = run[Math.min(run.length - 1, i + 1)]; let dx = b[0] - a[0], dz = b[1] - a[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; const o = c.w / 2 + 0.6; izq.push([run[i][0] + dz * o, run[i][1] - dx * o]); der.push([run[i][0] - dz * o, run[i][1] + dx * o]); } via.cinta(izq, 1.2, 0.07, ACERA); via.cinta(der, 1.2, 0.07, ACERA); } } run = []; };
     for (const p of pts) {
       const near = distEje(p[0], p[1])[0] < 12.8 || cercaStub(p[0], p[1]);   // las calles llegan hasta el borde de la calzada dibujada (medio ancho ~12 m)
       if (near) vaciar(); else run.push(p);
-      if (!near && c.k !== "primary_link" && c.k !== "tertiary_link" && c.k !== "track") calleSamples.push({ p, w: c.w });
+      if (!near && c.k !== "primary_link" && c.k !== "tertiary_link" && c.k !== "track" && c.k !== "service") calleSamples.push({ p, w: c.w });
     }
     vaciar();
     if (c.k !== "tertiary_link" && c.k !== "primary_link") for (const p of pts) marca(p[0], p[1], c.w / 2 + 1.0);
@@ -351,7 +352,7 @@ export function construirMundo() {
   };
   // 1) a lo largo de las calles reales
   for (const c of GEO.calles) {
-    if (!["residential", "service", "tertiary", "unclassified", "living_street"].includes(c.k)) continue;
+    if (!["residential", "tertiary", "unclassified", "living_street"].includes(c.k)) continue;   // no a lo largo de los accesos (service)
     for (let i = 0; i < c.p.length - 1 && nCasas < MAX; i++) {
       const a = c.p[i], b = c.p[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 6) continue;
       const tx = (b[0] - a[0]) / L, tz = (b[1] - a[1]) / L, nx = -tz, nz = tx, ry = Math.atan2(-tz, tx);
