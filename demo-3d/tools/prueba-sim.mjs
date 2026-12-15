@@ -116,4 +116,16 @@ for (const esc of ["semana", "finde"]) {
   const w = aMundo(0, -500, 0), h = giro(500);
   ok(Math.abs(w[2] - h) < 1e-9, "aMundo suma el rumbo de la carretera");
 }
+// modo «tu trayecto»: el auto N es el mismo en la referencia y en la propuesta, no gira y termina el recorrido
+for (const d of [0, 1]) {
+  const ref = new Sim({ escenario: "semana", coordinar: false, deteccion: false, preempcion: false, peaton: false, puente: true });
+  const pro = new Sim({ escenario: "semana", coordinar: true, deteccion: true, preempcion: true, peaton: true, puente: true });
+  ref.seguirViaje(d, 2); pro.seguirViaje(d, 2);
+  for (let t = 0; t < 400; t += 0.1) { ref.paso(0.1); pro.paso(0.1); }
+  const a = ref.tray, b = pro.tray;
+  ok(a && b && a.seq === b.seq && a.seq === 2 && a.v0 === b.v0 && a.len === b.len && a.col === b.col, `trayecto sentido ${d}: el auto 2 es el mismo (v0, largo y color) en referencia y propuesta`);
+  ok(a && b && a.fin !== undefined && b.fin !== undefined && a.fin > a.t0 && b.fin > b.t0, `trayecto sentido ${d}: los dos autos terminan el recorrido`);
+  const libre = ref.main[d][0].len / a.v0;
+  ok(a && b && a.fin - a.t0 >= libre - 1 && b.fin - b.t0 >= libre - 1 && a.fin - a.t0 < libre + 400, `trayecto sentido ${d}: tiempos dentro de lo posible (libre ${libre.toFixed(0)} s; referencia ${(a.fin - a.t0).toFixed(0)} s, propuesta ${(b.fin - b.t0).toFixed(0)} s)`);
+}
 process.exit(fallos ? 1 : 0);

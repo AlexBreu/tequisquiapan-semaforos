@@ -249,6 +249,7 @@ export class Sim {
     this.planKey = this.opts.escenario;
     this.msgs = []; this.bitacora = [];
     this.rngA = [rng32(this.opts.semilla), rng32(this.opts.semilla + 1)];     // llegadas NB, SB
+    this.seqDir = [0, 0]; this.trayObj = null; this.tray = null;              // modo «tu trayecto»: el auto número N de un sentido se sigue de punta a punta
     this.rngV = rng32(this.opts.semilla + 7);
     this.rngL = LATERALES.map((_, i) => rng32(this.opts.semilla + 100 + i));
     this.rngP = rng32(this.opts.semilla + 500);
@@ -414,6 +415,11 @@ export class Sim {
     for (let d = 0; d < 2; d++) {
       while (this.t >= this.nextArr[d]) {
         const veh = this.nuevoVehiculo("car"); veh.dir = d;
+        // largo, color y velocidad libre salen del número de llegada y no del generador compartido: así el auto N es el mismo en la referencia y en la propuesta
+        veh.seq = this.seqDir[d]++;
+        const rr = rng32((((this.opts.semilla | 0) + 1) * 2654435761 + d * 40503 + veh.seq * 2246822519) >>> 0);
+        veh.len = rr() < 0.05 ? 9.0 : 4.5; veh.col = Math.floor(rr() * 7); veh.v0 = 12.5 * (0.88 + 0.24 * rr());
+        if (this.trayObj && this.trayObj.d === d && veh.seq === this.trayObj.seq) { veh.len = 4.5; veh.tray = true; veh.noGira = true; this.tray = veh; this.trayObj = null; }
         this.pend[d].push(veh);
         this.nextArr[d] = this.expo(d, this.qDir(d));
       }
@@ -481,7 +487,7 @@ export class Sim {
       if (c.v < 0.5) { if (!c.parado) { c.parado = true; c.paradas++; } } else if (c.v > 2.5) c.parado = false;
       if (c.xoff) { c.xoff *= Math.pow(0.5, dt / 0.55); if (Math.abs(c.xoff) < 0.01) c.xoff = 0; }
       // el que va a girar a la izquierda se pasa a la bahía al llegar a su inicio
-      if (L.bays && L.bays.length && c.len < 6 && c.tipo === "car") for (const b of L.bays) {
+      if (L.bays && L.bays.length && c.len < 6 && c.tipo === "car" && !c.noGira) for (const b of L.bays) {
         if (c.u >= b.uStart && c.u < b.uStart + 12 && !(c.dec && c.dec[b.c])) {
           (c.dec = c.dec || {})[b.c] = true;
           if (this.rngV() < P_IZQ_JOIN) { (pasan = pasan || []).push([c, b]); }
@@ -503,7 +509,10 @@ export class Sim {
       this.salida(L, c);
     }
   }
+  // el auto N del sentido d, dentro de «adelante» llegadas, es el que se sigue en el modo «tu trayecto»
+  seguirViaje(d, adelante = 2) { this.tray = null; this.trayObj = { d, seq: this.seqDir[d] + adelante }; }
   salida(L, c) {
+    if (L.tipo === "main") c.fin = this.t;
     const T = this.t - c.t0;
     if (L.tipo === "izq") return;
     if (L.tipo === "main") {

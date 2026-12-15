@@ -98,6 +98,22 @@ body.panel-cerrado #panel,body.en-tour #panel,body.en-tour #der{display:none}
 body.final #tour-libre{display:none}
 #tour-datos{display:none;text-decoration:none;color:inherit;white-space:nowrap}
 body.final #tour-datos{display:inline-block}
+#tour-tray{display:none;white-space:nowrap}
+body.final #tour-tray{display:inline-block}
+/* modo «tu trayecto» */
+#tray{position:fixed;left:50%;bottom:16px;transform:translate(-50%,30px);width:min(640px,calc(100vw - 24px));padding:12px 14px 10px;z-index:8;opacity:0;pointer-events:none;transition:.3s}
+#tray.v{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#tray-t{font:600 18px 'Barlow Semi Condensed';color:var(--acc);margin-bottom:3px}
+#tray-d{font-size:13.5px;margin-bottom:8px;line-height:1.4}
+#tray .fila{align-items:center;gap:6px;flex-wrap:wrap}
+#tray .btn.sel{flex:1}
+#tray .br{flex-basis:100%;height:0}
+.trhud{position:fixed;z-index:5;display:none;pointer-events:none;background:rgba(10,16,24,.86);border:1px solid var(--line);border-radius:10px;padding:5px 10px;font:600 15px 'Barlow Semi Condensed',sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.trhud small{font-weight:400;opacity:.8;font-size:12px}
+#tr-a{left:14px;top:104px}#tr-b{left:calc(50% + 14px);top:104px}
+body.trayecto.tr-activo .trhud{display:block}
+body.trayecto #panel,body.trayecto #der,body.trayecto #abajo,body.trayecto #sup,body.trayecto #reloj{display:none!important}
+body.trayecto #etqs{display:none}
 body:not(.final) #tour-libre{display:inline-block}
 body:not(.ing) .solo-ing{display:none}
 @media (max-width:760px){
@@ -111,7 +127,15 @@ body:not(.ing) .solo-ing{display:none}
   #tour-t{font-size:16px}
   #tour-d{font-size:13px;line-height:1.38}
   #tour .btn{padding:6px 9px;font-size:13px}
-  #tour-libre,#tour-datos{flex:1;text-align:center}
+  #tour-libre,#tour-datos,#tour-tray{flex:1;text-align:center}
+  body.final #tour-pausa{display:none}
+  #tray{bottom:10px;width:calc(100vw - 20px);padding:10px 12px 8px}
+  #tray-t{font-size:16px}
+  #tray-d{font-size:13px}
+  #tray .btn{padding:6px 9px;font-size:13px}
+  #tr-a{left:10px;top:64px}
+  #tr-b{left:10px;top:calc(var(--vis,100vh)/2 + 36px)}
+  .trhud{font-size:14px;padding:3px 8px}
   #osm{right:auto;left:8px;top:6px;bottom:auto;font-size:9px;max-width:60vw;text-align:left}
   body.en-tour #sup{top:auto;bottom:auto;display:none}
   #cabeceras span{font-size:11px;padding:3px 9px}
@@ -196,6 +220,7 @@ body:not(.ing) .solo-ing{display:none}
   <span id="reloj" title="Tiempo simulado">0:00</span>
   <button class="btn glass" id="b-pausa" title="Pausa (barra espaciadora)">❚❚</button>
   <button class="btn glass" id="b-panel">☰ Explorar</button>
+  <button class="btn glass" id="b-tray">🚗 Tu trayecto</button>
   <button class="btn glass" id="b-info">¿Qué es esto?</button>
 </div>
 
@@ -225,9 +250,12 @@ body:not(.ing) .solo-ing{display:none}
 
 <div id="tour" class="glass">
   <div id="tour-t"></div><div id="tour-d"></div>
-  <div class="fila"><button class="btn" id="tour-ant" aria-label="Paso anterior">←</button><button class="btn" id="tour-pausa" aria-label="Pausar el recorrido">❚❚</button><button class="btn princ" id="tour-sig">Siguiente →</button><button class="btn" id="tour-libre">Explorar libre</button><a class="btn" id="tour-datos" href="../estudio/" target="_blank" rel="noopener">Datos duros ↗</a><button class="btn" id="tour-x" aria-label="Cerrar el recorrido">✕</button></div>
+  <div class="fila"><button class="btn" id="tour-ant" aria-label="Paso anterior">←</button><button class="btn" id="tour-pausa" aria-label="Pausar el recorrido">❚❚</button><button class="btn princ" id="tour-sig">Siguiente →</button><button class="btn" id="tour-libre">Explorar libre</button><button class="btn" id="tour-tray">🚗 Tu trayecto</button><a class="btn" id="tour-datos" href="../estudio/" target="_blank" rel="noopener">Datos duros ↗</a><button class="btn" id="tour-x" aria-label="Cerrar el recorrido">✕</button></div>
   <div id="tour-barra"></div>
 </div>
+
+<div id="tray" class="glass"><div id="tray-t"></div><div id="tray-d"></div><div class="fila" id="tray-f"></div></div>
+<div id="tr-a" class="trhud"></div><div id="tr-b" class="trhud"></div>
 
 <div id="modal"><div class="caja">
   <button id="modal-x" aria-label="Cerrar">×</button>

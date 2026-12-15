@@ -75,6 +75,12 @@ export class SimView {
     for (const m of [this.autos, this.buses, this.luces, this.lucesB, this.peat]) { m.frustumCulled = false; m.count = 0; this.grupo.add(m); }
     this.freno = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, 0.22, 0.12), new THREE.MeshBasicMaterial({ color: 0xff2a1c }), 700);
     this.freno.count = 0; this.freno.frustumCulled = false; this.grupo.add(this.freno);
+    // marcador del auto que se sigue en el modo «tu trayecto»: un cono amarillo y un haz de luz
+    this.marca = new THREE.Group();
+    const mAm = new THREE.MeshBasicMaterial({ color: 0xffd23f, depthTest: false, transparent: true, opacity: 0.95 });
+    const cono = new THREE.Mesh(new THREE.ConeGeometry(0.9, 2.0, 4), mAm); cono.rotation.x = Math.PI; cono.position.y = 5.6; cono.renderOrder = 20;
+    const haz = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 9, 6), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.5 })); haz.position.y = 4.5;
+    this.marca.add(cono, haz); this.marca.visible = false; this.marca.frustumCulled = false; this.grupo.add(this.marca);
     const cols = COLORES.map(c => new THREE.Color(c));
     this.cols = cols;
     this.tmp = new THREE.Object3D(); this.c3 = new THREE.Color();
@@ -278,6 +284,14 @@ export class SimView {
     this.zonaAmb = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xff4a3d, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }));
     this.zonaAmb.frustumCulled = false; this.zonaAmb.visible = false; G.add(this.zonaAmb);
   }
+  // posición y rumbo en el mundo del auto que se sigue (o null si todavía no entra al tramo)
+  poseTray() {
+    const c = this.sim.tray;
+    if (!c || !c.lane) return null;
+    const [x0, z0, rot0] = this.sim.pose(c.lane, c.u);
+    const [X, Z, rot] = aMundo(x0 + (c.xoff || 0), z0, rot0);
+    return { X, Z, rot };
+  }
   // ------------------------------------------------------------------ cuadro a cuadro
   actualizar(t, dtReal, ingenieria) {
     const sim = this.sim, tmp = this.tmp;
@@ -305,6 +319,8 @@ export class SimView {
       }
     }
     this.autos.count = this.luces.count = na; this.buses.count = this.lucesB.count = nb; this.freno.count = nf;
+    const pt = this.poseTray();
+    if (pt && sim.tray.fin === undefined) { this.marca.position.set(pt.X, 0, pt.Z); this.marca.rotation.y += dtReal * 2; this.marca.visible = true; } else this.marca.visible = false;
     for (const m of [this.autos, this.luces, this.buses, this.lucesB, this.freno]) m.instanceMatrix.needsUpdate = true;
     if (this.autos.instanceColor) this.autos.instanceColor.needsUpdate = true;
     if (this.buses.instanceColor) this.buses.instanceColor.needsUpdate = true;

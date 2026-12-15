@@ -217,7 +217,7 @@ const PASOS_TODOS = [
   { t: "Día de feria o puente", v: "todo", o: { esc: "feria", puente: false },
     d: "Con la demanda de una feria o un puente largo la saturación sube a 1,6. Ahí los semáforos no bastan: hace falta gestión de tránsito, que este estudio no analiza." },
   { t: "Ahora te toca a ti", v: "general", o: { puente: false }, final: true,
-    d: "Prueba el botón peatonal, manda una ambulancia al norte o al sur, cambia la demanda o compara antes y después. Todo vive en el panel. Los números del estudio y los supuestos están en el estudio completo." },
+    d: "Recorre la carretera en «Tu trayecto»: un mismo auto con y sin la propuesta. O prueba el botón peatonal, manda una ambulancia, cambia la demanda o compara antes y después. Todo vive en el panel. Los números del estudio y los supuestos están en el estudio completo." },
 ];
 // en celular se omiten los pasos que no caben bien en pantalla vertical (a petición de Alex) y dos conservan el encuadre sin desplazar
 const OMITIR_MOVIL = ["El puente de hoy", "Sin puente, con fase peatonal", "El botón peatonal", "Cruzar en dos etapas", "El entronque con la QRO 200", "Antes y después"];
@@ -255,7 +255,7 @@ $("tour-pausa").onclick = () => { est.tour.pausa = !est.tour.pausa; $("tour-paus
 document.addEventListener("keydown", e => {
   if (e.key === "ArrowRight" && est.tour) tourIr(est.tour.n + 1);
   if (e.key === "ArrowLeft" && est.tour) tourIr(Math.max(0, est.tour.n - 1));
-  if (e.key === "Escape") { tourSalir(); $("modal").classList.remove("v"); }
+  if (e.key === "Escape") { tourSalir(); if (TR.on) trayectoSalir(); $("modal").classList.remove("v"); }
   if (e.key === " ") { e.preventDefault(); $("b-pausa").click(); }
 });
 
@@ -383,6 +383,99 @@ function metricas() {
   $("reloj").textContent = `${Math.floor(simPro.t / 60)}:${String(Math.floor(simPro.t % 60)).padStart(2, "0")}`;
 }
 
+// ---------------------------------------------------------------- tu trayecto
+// Un mismo auto (misma llegada, largo y velocidad libre) cruza los 6 semáforos en la referencia y en la propuesta; la cámara lo sigue en cada lado.
+const TR = { on: false, fase: "elige", d: 0, vel: 2, velAntes: 1, hist: [], t: 0, ref: { pos: new THREE.Vector3(), tgt: new THREE.Vector3(), ini: false }, pro: { pos: new THREE.Vector3(), tgt: new THREE.Vector3(), ini: false } };
+const mmss = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+const paradas = n => n + (n === 1 ? " parada" : " paradas");
+function trayPanel(t, d, botones) {
+  $("tray-t").textContent = t; $("tray-d").textContent = d;
+  $("tray-f").innerHTML = botones.map(b => b.br ? '<span class="br"></span>' : `<button class="btn ${b.p ? "princ " : ""}sel" data-tr="${b.a}">${b.t}</button>`).join("");
+  $("tray").classList.add("v");
+}
+function trayectoAbrir() {
+  if (est.tour) tourSalir();
+  if (!TR.on) TR.velAntes = est.velocidad;
+  TR.on = true; TR.fase = "elige";
+  document.body.classList.add("trayecto"); document.body.classList.remove("tr-activo");
+  trayMenu();
+}
+const ESC_NOMBRE = { semana: "Entre semana", finde: "Fin de semana", feria: "Feria o puente" };
+function trayMenu() {
+  trayPanel("Tu trayecto", "Un auto cruza los 6 semáforos y lo ves a la vez con semáforos sin coordinar (izquierda o arriba) y con la propuesta (derecha o abajo): mismo auto, misma llegada. Elige cuándo y desde dónde sales.",
+    [...Object.entries(ESC_NOMBRE).map(([k, t]) => ({ a: "e:" + k, t, p: est.esc === k })), { br: 1 },
+     { a: "n", t: "🚗 San Juan del Río → Tequisquiapan" }, { a: "s", t: "🚗 Tequisquiapan → San Juan del Río" }, { br: 1 }, { a: "x", t: "Salir" }]);
+}
+function trayectoIniciar(d) {
+  TR.d = d; TR.fase = "corre"; TR.t = 0;
+  for (const s of sims) s.seguirViaje(d, 2);
+  ponerVista("cmp"); ctl.enabled = false; tween = null; est.seguir = null; est.pausa = false; est.velocidad = TR.vel;
+  TR.ref.ini = TR.pro.ini = false;
+  document.body.classList.add("tr-activo");
+  trayPanel("En camino", "El cono amarillo marca tu auto. Es el mismo en los dos lados: sale al mismo tiempo y va a la misma velocidad libre.",
+    [{ a: "vel", t: "Velocidad ×" + TR.vel }, { a: "x", t: "Salir" }]);
+}
+function trayectoSalir() {
+  TR.on = false; TR.fase = "elige";
+  document.body.classList.remove("trayecto", "tr-activo"); $("tray").classList.remove("v");
+  ctl.enabled = true; est.velocidad = TR.velAntes; chip("vel", est.velocidad);
+  for (const s of sims) { s.tray = null; s.trayObj = null; }
+  ponerVista("pro"); irA("general", 1.5);
+  if (movil) document.body.classList.add("panel-cerrado");
+}
+function trayectoResultado() {
+  const a = simRef.tray, b = simPro.tray, libre = simRef.main[TR.d][0].len / a.v0;
+  const tA = a.fin - a.t0, tB = b.fin - b.t0, ahorro = tA - tB;
+  TR.hist.push(ahorro);
+  const prom = TR.hist.reduce((x, y) => x + y, 0) / TR.hist.length;
+  const txt = `${ESC_NOMBRE[est.esc]}. Sin ningún semáforo: ${mmss(libre)}. Referencia: ${mmss(tA)} (${paradas(a.paradas)}). Propuesta: ${mmss(tB)} (${paradas(b.paradas)}). `
+    + (ahorro >= 1 ? `Con la propuesta llegas ${Math.round(ahorro)} s antes. ` : ahorro <= -1 ? `Esta vez la propuesta tardó ${Math.round(-ahorro)} s más. ` : "Esta vez llegan casi juntos. ")
+    + `Un solo auto no es un promedio: cambia con cada llegada.` + (TR.hist.length > 1 ? ` Promedio de tus ${TR.hist.length} trayectos: ${prom >= 0 ? "la propuesta llega" : "la propuesta tarda"} ${Math.abs(Math.round(prom))} s ${prom >= 0 ? "antes" : "más"}.` : "")
+    + (est.esc === "feria" ? " En feria el corredor ya está saturado con o sin propuesta: ahí los semáforos solos no bastan." : "")
+    + ` La referencia son semáforos sin coordinar ni detectar, con desfases al azar: no es el estado actual de Tequisquiapan.`;
+  trayPanel("Llegaste", txt, [{ a: "otro", t: "Otro trayecto", p: 1 }, { a: "cambia", t: "Cambiar de sentido" }, { a: "x", t: "Salir" }]);
+}
+$("tray-f").onclick = e => {
+  const a = e.target.closest("[data-tr]"); if (!a) return;
+  const k = a.dataset.tr;
+  if (k.startsWith("e:")) { fijarEscenario(k.slice(2)); trayMenu(); }
+  else if (k === "n") trayectoIniciar(0); else if (k === "s") trayectoIniciar(1);
+  else if (k === "otro") trayectoIniciar(TR.d);
+  else if (k === "cambia") trayectoIniciar(1 - TR.d);
+  else if (k === "vel") { TR.vel = TR.vel === 1 ? 2 : TR.vel === 2 ? 4 : TR.vel === 4 ? 8 : 1; est.velocidad = TR.vel; a.textContent = "Velocidad ×" + TR.vel; }
+  else if (k === "x") trayectoSalir();
+};
+$("b-tray").onclick = trayectoAbrir; $("tour-tray").onclick = trayectoAbrir;
+function hudTray(sim, el) {
+  const c = sim.tray;
+  if (!c || !c.lane) { el.textContent = "Esperando que salga…"; return; }
+  const fin = c.fin !== undefined, t = (fin ? c.fin : sim.t) - c.t0;
+  el.innerHTML = `${fin ? "✔" : "⏱"} ${mmss(t)} · ${paradas(c.paradas)}${fin ? "" : ` <small>${Math.min(99, Math.round(100 * c.u / c.lane.len))} %</small>`}`;
+}
+// cámara que persigue al auto: 17 m atrás, 6,5 m arriba, mirando 18 m adelante
+function persigue(P, vista, dt) {
+  const pt = vista.poseTray(), c = vista.sim.tray;
+  if (!pt) {
+    if (!P.ini) { const e = TR.d === 0 ? [6, 11, -DOM0 + 36] : [-6, 11, -DOM1 - 36], m = TR.d === 0 ? [0, 1.5, -DOM0 - 24] : [0, 1.5, -DOM1 + 24]; P.pos.copy(aMundoV(e)); P.tgt.copy(aMundoV(m)); P.ini = true; }
+    return;
+  }
+  if (c.fin !== undefined && P.ini) return;
+  const fx = -Math.sin(pt.rot), fz = -Math.cos(pt.rot);
+  const dp = new THREE.Vector3(pt.X - fx * 17, 6.5, pt.Z - fz * 17), dt2 = new THREE.Vector3(pt.X + fx * 18, 1.3, pt.Z + fz * 18);
+  if (!P.ini || P.pos.distanceTo(dp) > 120) { P.pos.copy(dp); P.tgt.copy(dt2); P.ini = true; }
+  else { P.pos.lerp(dp, 1 - Math.exp(-dt * 4)); P.tgt.lerp(dt2, 1 - Math.exp(-dt * 7)); }
+}
+function trayectoTick(dt) {
+  if (!TR.on || TR.fase === "elige") return;
+  persigue(TR.ref, vRef, dt); persigue(TR.pro, vPro, dt);
+  ctl.target.copy(TR.pro.tgt);
+  TR.t += dt;
+  if (TR.t > 0.2) {
+    TR.t = 0; hudTray(simRef, $("tr-a")); hudTray(simPro, $("tr-b"));
+    if (TR.fase === "corre" && simRef.tray && simPro.tray && simRef.tray.fin !== undefined && simPro.tray.fin !== undefined) { TR.fase = "listo"; trayectoResultado(); }
+  }
+}
+
 // ---------------------------------------------------------------- bucle
 function onResize() {
   const w = innerWidth, h = innerHeight;
@@ -399,6 +492,7 @@ function tick(dtReal) {
     if (acum > 1) acum = 0;
   }
   aplicaTween(dtReal);
+  trayectoTick(dtReal);
   // cámara que acompaña a la ambulancia
   if (est.seguir) {
     const s = est.seguir.sim, a = s.ambs[0];
@@ -420,6 +514,7 @@ function tick(dtReal) {
     if (tr.t > tr.dur && !ultimo) tourIr(tr.n + 1);
   }
 }
+const camTray = P => { if (TR.on && TR.fase !== "elige" && P.ini) { cam.position.copy(P.pos); cam.lookAt(P.tgt); } };   // en «tu trayecto» cada mitad tiene su propia cámara
 function cuadro(ahora) {
   requestAnimationFrame(cuadro);
   const dtReal = Math.min(0.1, (ahora - ultimo) / 1000); ultimo = ahora;
@@ -427,17 +522,18 @@ function cuadro(ahora) {
   vRef.actualizar(simRef.t, dtReal, est.ing); vPro.actualizar(simPro.t, dtReal, est.ing);
   const w = renderer.domElement.width, h = renderer.domElement.height, vert = w < h, dpr = h / innerHeight;
   let vis = h;
-  if (vert && est.tour) vis = Math.max(h * 0.3, Math.min(h, $("tour").getBoundingClientRect().top * dpr - 8 * dpr));   // sobre la tarjeta del recorrido
+  const tarjeta = est.tour ? $("tour") : TR.on ? $("tray") : null;
+  if (vert && tarjeta) vis = Math.max(h * 0.3, Math.min(h, tarjeta.getBoundingClientRect().top * dpr - 8 * dpr));   // sobre la tarjeta del recorrido o del trayecto
   VIS = vis / dpr; document.body.style.setProperty("--vis", VIS + "px");
   if (est.vista === "cmp") {
     renderer.setScissorTest(true); cam.clearViewOffset();
     if (w < h) {   // celular vertical: referencia arriba, propuesta abajo, las dos sobre la tarjeta
       const ph = vis / 2; cam.aspect = w / ph; cam.updateProjectionMatrix();
-      renderer.setViewport(0, h - ph, w, ph); renderer.setScissor(0, h - ph, w, ph); renderer.render(A.e, cam);
-      renderer.setViewport(0, h - 2 * ph, w, ph); renderer.setScissor(0, h - 2 * ph, w, ph); renderer.render(B.e, cam);
+      renderer.setViewport(0, h - ph, w, ph); renderer.setScissor(0, h - ph, w, ph); camTray(TR.ref); renderer.render(A.e, cam);
+      renderer.setViewport(0, h - 2 * ph, w, ph); renderer.setScissor(0, h - 2 * ph, w, ph); camTray(TR.pro); renderer.render(B.e, cam);
     } else {
-      renderer.setViewport(0, 0, w / 2, h); renderer.setScissor(0, 0, w / 2, h); cam.aspect = w / 2 / h; cam.updateProjectionMatrix(); renderer.render(A.e, cam);
-      renderer.setViewport(w / 2, 0, w / 2, h); renderer.setScissor(w / 2, 0, w / 2, h); renderer.render(B.e, cam);
+      renderer.setViewport(0, 0, w / 2, h); renderer.setScissor(0, 0, w / 2, h); cam.aspect = w / 2 / h; cam.updateProjectionMatrix(); camTray(TR.ref); renderer.render(A.e, cam);
+      renderer.setViewport(w / 2, 0, w / 2, h); renderer.setScissor(w / 2, 0, w / 2, h); camTray(TR.pro); renderer.render(B.e, cam);
     }
     renderer.setScissorTest(false);
   } else {
@@ -454,4 +550,4 @@ function cuadro(ahora) {
 requestAnimationFrame(cuadro);
 if (!/[?&]libre/.test(location.search)) setTimeout(() => tourIr(0), 900);
 function correr(seg, dt = 0.1) { for (let t = 0; t < seg; t += dt) tick(dt); }
-window.__demo = { correr, stats: mundo.userData.stats, PASOS, tourLibre, tourSalir, simRef, simPro, est, irA, ponerVista, ambulancia, tourIr, fijarEscenario, conmutar, cam, ctl, pulsarBoton, refrescar() { metricas(); const s = est.vista === "ref" ? simRef : simPro; dibujaControlador(s); dibujaDiagrama(s); } };
+window.__demo = { TR, trayectoAbrir, trayectoIniciar, trayectoSalir, correr, stats: mundo.userData.stats, PASOS, tourLibre, tourSalir, simRef, simPro, est, irA, ponerVista, ambulancia, tourIr, fijarEscenario, conmutar, cam, ctl, pulsarBoton, refrescar() { metricas(); const s = est.vista === "ref" ? simRef : simPro; dibujaControlador(s); dibujaDiagrama(s); } };
