@@ -62,5 +62,5 @@ cd ../demo-3d && python3 tools/preparar_osm.py mapa.osm
 ## Datos y atribución
 
 - Datos de OpenStreetMap en `datos/`: © colaboradores de OpenStreetMap, [ODbL](https://opendatacommons.org/licenses/odbl/1-0/).
-- Este repositorio todavía no declara una licencia de uso para el código ni para el texto.
+- **Licencia:** © 2026 Alejandro Breunesse Sánchez, [CC BY-NC-ND 4.0](LICENSE): se puede compartir completo y con crédito, sin fines comerciales y sin modificarlo. Para otros usos, pide permiso abriendo un issue. No protege las ideas generales, solo esta obra. Material de terceros en [AVISOS-DE-TERCEROS.md](AVISOS-DE-TERCEROS.md).
 - Esta propuesta no usa escudos, logotipos ni membretes de ninguna dependencia y no habla en nombre de ninguna.
