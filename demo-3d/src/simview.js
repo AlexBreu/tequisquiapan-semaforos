@@ -133,9 +133,9 @@ export class SimView {
         if (bahN) add(this.cabezal(LEFT_X, 5.9, Z(sN) + 1.55, 0, "A"), i, "A0", "A");
         poste.caja(0.3, 7, 0.3, -11.7, 3.5, Z(sS) - 1.6, 0x4b4f55);
         poste.caja(largoS, 0.22, 0.22, -11.7 + largoS / 2, 6.6, Z(sS) - 1.6, 0x4b4f55);
-        for (const x of LANE_X) add(this.cabezal(-x, 5.9, Z(sS) - 1.55, Math.PI, "V"), i, "M0", "V");
-        add(this.cabezal(-11.4, 3.3, Z(sS) - 1.2, Math.PI, "V"), i, "M0", "V");
-        if (bahS) add(this.cabezal(-LEFT_X, 5.9, Z(sS) - 1.55, Math.PI, "A"), i, "A0", "A");
+        for (const x of LANE_X) add(this.cabezal(-x, 5.9, Z(sS) - 1.55, Math.PI, "V"), i, "M1", "V");
+        add(this.cabezal(-11.4, 3.3, Z(sS) - 1.2, Math.PI, "V"), i, "M1", "V");
+        if (bahS) add(this.cabezal(-LEFT_X, 5.9, Z(sS) - 1.55, Math.PI, "A"), i, "A1", "A");
       });
     }
     for (const [idx, l] of LATERALES.entries()) {

@@ -128,4 +128,20 @@ for (const d of [0, 1]) {
   const libre = ref.main[d][0].len / a.v0;
   ok(a && b && a.fin - a.t0 >= libre - 1 && b.fin - b.t0 >= libre - 1 && a.fin - a.t0 < libre + 400, `trayecto sentido ${d}: tiempos dentro de lo posible (libre ${libre.toFixed(0)} s; referencia ${(a.fin - a.t0).toFixed(0)} s, propuesta ${(b.fin - b.t0).toFixed(0)} s)`);
 }
+// inicio anticipado del verde de paso: con flecha de un solo sentido, ese sentido tiene flecha y paso en verde y el otro está en rojo
+{
+  const sim = new Sim({ escenario: "semana", anticipado: true });
+  let visto = 0, malo = 0, ambos = 0;
+  for (let t = 0; t < 1800; t += 0.1) {
+    sim.paso(0.1);
+    for (const c of sim.ctrls) if (c.estado === "AG") {
+      if (c.aSolo >= 0) { visto++; const o = 1 - c.aSolo; if (!(c.cabezal("M", c.aSolo) === "G" && c.cabezal("M", o) === "R" && c.cabezal("A", o) === "R")) malo++; }
+      else { ambos++; if (c.cabezal("M", 0) !== "R" || c.cabezal("M", 1) !== "R") malo++; }
+    }
+  }
+  ok(visto > 0 && malo === 0, `flecha de un solo sentido: paso del mismo sentido en verde y el otro en rojo (${visto} instantes de un sentido, ${ambos} de los dos, ${malo} incorrectos)`);
+  const ref = new Sim({ escenario: "semana", coordinar: false, deteccion: false, preempcion: false, peaton: false, anticipado: false });
+  let soloRef = 0; for (let t = 0; t < 600; t += 0.1) { ref.paso(0.1); for (const c of ref.ctrls) if (c.aSolo >= 0) soloRef++; }
+  ok(soloRef === 0, "la referencia (sin detección) nunca usa la flecha de un solo sentido");
+}
 process.exit(fallos ? 1 : 0);

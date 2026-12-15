@@ -76,6 +76,8 @@ class Ctrl {
     this.salto = 0;                                  // ciclos de lateral saltados (para la pantalla)
     this.latLanes = [sim.latLane(i, 0), sim.latLane(i, 1)];
     this.izqCall = false; this.vacioIzq = 0;         // hay autos esperando la flecha izquierda
+    this.izqCallD = [false, false]; this.vacioIzqD = [0, 0];   // lo mismo por sentido (0 norte, 1 sur)
+    this.aSolo = -1;                                 // sentido que tiene la flecha él solo (con su verde de paso); -1 = flecha de los dos sentidos
     this.hist = [];
   }
   // segundos que faltan para el verde de la carretera (para saber si a un peatón le alcanza)
@@ -121,13 +123,24 @@ class Ctrl {
   // después de la fase lateral (o de la carretera si no hay lateral): flecha izquierda si hace falta, y si no, verde de la carretera
   tras() {
     const o = this.sim.opts;
-    if (!this.preempt && this.tieneBahia && this.plan.Gi > 0 && (!o.deteccion || this.izqCall)) this.irA("AG"); else this.irA("MG");
+    if (!this.preempt && this.tieneBahia && this.plan.Gi > 0 && (!o.deteccion || this.izqCall)) {
+      // si solo un sentido pide flecha, ese sentido la recibe junto con su verde de paso (inicio anticipado) y el otro espera su turno
+      this.aSolo = (o.deteccion && o.anticipado && this.izqCallD[0] !== this.izqCallD[1]) ? (this.izqCallD[0] ? 0 : 1) : -1;
+      this.irA("AG");
+    } else this.irA("MG");
   }
   // semáforos que ve cada aproximación: "G","Y","R"
   cabezal(tipo, k) {
     const e = this.estado;
-    if (tipo === "M") return e === "MG" ? "G" : e === "MY" ? "Y" : "R";
-    if (tipo === "A") return e === "AG" ? "G" : e === "AY" ? "Y" : "R";
+    if (tipo === "M") {   // k = sentido (0 norte, 1 sur)
+      if (e === "MG") return "G"; if (e === "MY") return "Y";
+      if (this.aSolo === k && (e === "AG" || e === "AY" || e === "AR")) return "G";   // el paso del sentido que tiene la flecha sigue en verde
+      return "R";
+    }
+    if (tipo === "A") {   // k = sentido de la bahía
+      if (this.aSolo >= 0 && this.aSolo !== k) return "R";
+      return e === "AG" ? "G" : e === "AY" ? "Y" : "R";
+    }
     return e === "LG" && this.lat === k ? "G" : e === "LY" && this.lat === k ? "Y" : "R";
   }
   llamarPeaton() {
@@ -156,6 +169,11 @@ class Ctrl {
       let hay = false;
       for (const d of [0, 1]) { const L = sim.izqLane[d][this.i]; if (L) for (const c of L.cars) if (c.u > L.stopU - 40 && c.u < L.stopU + 3) { hay = true; break; } }
       this.izqCall = hay; this.vacioIzq = hay ? 0 : this.vacioIzq + dt;
+      for (const d of [0, 1]) {
+        const L = sim.izqLane[d][this.i]; let h = false;
+        if (L) for (const c of L.cars) if (c.u > L.stopU - 40 && c.u < L.stopU + 3) { h = true; break; }
+        this.izqCallD[d] = h; this.vacioIzqD[d] = h ? 0 : this.vacioIzqD[d] + dt;
+      }
     }
     // ---- preempción
     if (this.preempt) {
@@ -205,7 +223,7 @@ class Ctrl {
         break;
       case "AG": {
         let fin = this.tIn >= p.Gi;
-        if (o.deteccion && !fin) fin = this.tIn >= G_IZQ_MIN && this.vacioIzq >= 2.0;
+        if (o.deteccion && !fin) fin = this.tIn >= G_IZQ_MIN && (this.aSolo >= 0 ? this.vacioIzqD[this.aSolo] : this.vacioIzq) >= 2.0;
         if (pr && this.tIn >= 2) fin = true;
         if (fin) this.irA("AY");
         break;
@@ -226,6 +244,7 @@ class Ctrl {
       if (this.pedAct) { this.pedCall = false; }
     }
     if (e === "MG") {
+      this.aSolo = -1;
       this.forceOff = this.proximoForceOff(this.sim.t, G_MAIN_MIN);
       this.servir = [true, true];
     }
@@ -241,7 +260,7 @@ class Ctrl {
 export class Sim {
   constructor(opciones = {}) {
     this.opts = Object.assign({
-      escenario: "semana", coordinar: true, deteccion: true, preempcion: true, peaton: true, puente: false,
+      escenario: "semana", coordinar: true, deteccion: true, preempcion: true, peaton: true, puente: false, anticipado: true,
       semilla: 20261214, auto: false,
     }, opciones);
     this.t = 0;
@@ -319,7 +338,7 @@ export class Sim {
         const sl = i === 5 ? C6 : [S[i]];
         for (const sc of sl) {
           const s = d === 0 ? sc - STOP_BACK : sc + STOP_BACK;
-          L.stops.push({ u: d === 0 ? s - DOM0 : DOM1 - s, c: i, cab: "M", s });
+          L.stops.push({ u: d === 0 ? s - DOM0 : DOM1 - s, c: i, cab: "M" + d, s });
         }
       }
       L.stops.sort((a, b) => a.u - b.u);
@@ -333,7 +352,7 @@ export class Sim {
       const tr = trayIzq(d, i), sc = centroBahia(d, i);
       const sStop = d === 0 ? sc - STOP_BACK : sc + STOP_BACK;
       const L = { tipo: "izq", dir: d, c: i, k: 0, tr, cars: [], stopU: POCKET_LEN, len: POCKET_LEN + tr.L + LEFT_OUT,
-                  stops: [{ u: POCKET_LEN, c: i, cab: "A", s: sStop }] };
+                  stops: [{ u: POCKET_LEN, c: i, cab: "A" + d, s: sStop }] };
       this.izqLane[d][i] = L; this.lanes.push(L);
       const uStart = d === 0 ? (sStop - POCKET_LEN) - DOM0 : DOM1 - (sStop + POCKET_LEN);   // dónde empieza la bahía en el carril interior
       this.main[d][0].bays.push({ c: i, uStart, lane: L });
@@ -559,7 +578,7 @@ export class Sim {
       const d = st.u - a.u;
       if (d > 130) break;
       const ct = this.ctrls[st.c];
-      const cab = ct.cabezal("M", 0);
+      const cab = ct.cabezal("M", a.dir);
       if (cab !== "G" && !(o.preempcion && ct.preempt)) {
         // sin preempción: se acerca despacio y cruza con precaución
         if (d < 40) vd = Math.min(vd, 3.2 + 0.18 * Math.max(0, d - 8));

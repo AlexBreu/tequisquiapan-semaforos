@@ -31,8 +31,8 @@ const mundo = construirMundo();
 function nuevaEscena() {
   const e = new THREE.Scene(); const sol = ambiente(e, "tarde"); e.add(mundo.clone(true)); return { e, sol };
 }
-const OPC_REF = { coordinar: false, deteccion: false, preempcion: false, peaton: false, puente: true };
-const OPC_PRO = { coordinar: true, deteccion: true, preempcion: true, peaton: true, puente: true };   // el recorrido empieza con el puente de hoy
+const OPC_REF = { coordinar: false, deteccion: false, preempcion: false, peaton: false, puente: true, anticipado: false };
+const OPC_PRO = { coordinar: true, deteccion: true, preempcion: true, peaton: true, puente: true, anticipado: true };   // el recorrido empieza con el puente de hoy
 const A = nuevaEscena(), B = nuevaEscena();
 const simRef = new Sim(Object.assign({ escenario: "semana" }, OPC_REF));
 const simPro = new Sim(Object.assign({ escenario: "semana" }, OPC_PRO));
@@ -148,6 +148,7 @@ $("t-coordinar").onclick = () => conmutar("coordinar");
 $("t-deteccion").onclick = () => conmutar("deteccion");
 $("t-peaton").onclick = () => conmutar("peaton");
 $("t-preempcion").onclick = () => conmutar("preempcion");
+$("t-anticipado").onclick = () => conmutar("anticipado");
 $("t-puente").onclick = () => conmutar("puente");
 $("t-auto").onclick = () => { est.auto = !est.auto; simPro.opts.auto = est.auto; tog("t-auto", est.auto); if (!est.auto) simPro.cambiarPlan(est.esc); };
 $("t-ing").onclick = () => { est.ing = !est.ing; tog("t-ing", est.ing); document.body.classList.toggle("ing", est.ing); };
@@ -160,7 +161,7 @@ $("b-info").onclick = () => $("modal").classList.add("v");
 $("modal-x").onclick = () => $("modal").classList.remove("v");
 $("b-panel").onclick = () => { if (est.tour) tourLibre(); else document.body.classList.toggle("panel-cerrado"); };
 $("b-pausa").onclick = () => { est.pausa = !est.pausa; $("b-pausa").textContent = est.pausa ? "▶" : "❚❚"; };
-tog("t-coordinar", true); tog("t-deteccion", true); tog("t-peaton", true); tog("t-preempcion", true); tog("t-puente", true); tog("t-etq", true); tog("t-sombras", renderer.shadowMap.enabled);
+tog("t-coordinar", true); tog("t-deteccion", true); tog("t-peaton", true); tog("t-preempcion", true); tog("t-anticipado", true); tog("t-puente", true); tog("t-etq", true); tog("t-sombras", renderer.shadowMap.enabled);
 $("t-puente").textContent = "Puente peatonal: se queda";
 chip("esc", "semana"); chip("vista", "pro"); chip("vel", 1); chip("cruce", 2);
 if (movil) document.body.classList.add("panel-cerrado");
@@ -185,7 +186,7 @@ const PASOS_TODOS = [
   { t: "Cada cruce tiene flecha de izquierda", v: "flecha", o: {}, marca: { pos: [1.75, 7.4, -430], txt: "Flecha de izquierda" },
     d: "Por testimonio ciudadano (por confirmar con un cronómetro), el orden hoy es: flecha de izquierda del norte y del sur a la vez, rojo corto, verde de frente en los dos sentidos, todo rojo y, al final, la calle lateral. Las bahías vienen del mapa." },
   { t: "Piden la flecha con un lazo", v: "flecha", o: { ing: true }, marca: { pos: [1.75, 1.5, -426], txt: "Lazo de la bahía" },
-    d: "Un lazo en el pavimento detecta que hay autos esperando para girar. Si la bahía está vacía, el controlador se salta la flecha y devuelve el verde a la carretera: ese tiempo ya no se desperdicia." },
+    d: "Un lazo en el pavimento detecta que hay autos esperando para girar. Si la bahía está vacía, el controlador se salta la flecha y devuelve el verde a la carretera. Y si solo un sentido pide la flecha, la recibe junto con su verde de paso: ese sentido no se detiene, la flecha se quita en unos segundos y el otro sentido arranca después." },
   { t: "Lazos y cámaras", v: "lazos", o: { ing: true }, marca: { pos: [11, 9, -431], txt: "Cámara" },
     d: "Rectángulos azules: lazos de presencia y de conteo. Conos: el campo de visión de las cámaras de los postes. Ven la fila, cuentan autos y avisan cuándo la calle lateral queda vacía. Es una ilustración del equipo propuesto, no un resultado del cálculo." },
   { t: "Los semáforos se hablan", v: "enlace", o: { ing: true }, marca: { pos: [18.5, 6, -S[2] + 4], txt: "Reloj maestro (cruce 3)" },
