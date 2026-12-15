@@ -14,7 +14,7 @@ export const LAT_LEN = 100;                                  // largo de cada ca
 export const LAT_STOP_X = 13.5;                              // línea de alto lateral, a esta distancia del eje (m)
 export const LANE_X = [4.75, 8.25];                          // centro de carril: interior, exterior (hacia el este NB, oeste SB)
 export const STOP_BACK = 9;                                  // línea de alto de la carretera antes del eje del cruce (m)
-export const BRIDGE_S = 274;                                 // ubicación SUPUESTA del puente (m desde el cruce 1)
+export const BRIDGE_S = S[1] - 12 - 72;                      // ubicación SUPUESTA del tablero (m desde el cruce 1): todo el puente queda del lado de San Juan del Río, sus rampas terminan 12 m antes de V. Carranza
 export const WALK_MIN = 7;                                   // avance peatonal (NORMA, s)
 export const G_MAIN_MIN = 15, G_LAT_MIN = 7, G_IZQ_MIN = 5;
 // Bahías de vuelta a la izquierda según OSM (turn:lanes = left|through|through). Índice = cruce 1..6.
