@@ -56,6 +56,10 @@ export function poseLateral(L, x, z) {
 export function cintaLateral(c, lado, tipo, z, largo = 90, paso = 3) {
   const sg = lado === "E" ? 1 : -1, pts = [aMundo(sg * 9, z, 0).slice(0, 2), aMundo(sg * STOP_X, z, 0).slice(0, 2)];
   const r = rama(c, lado, tipo); if (!r) return null;
-  for (let d = paso; d <= largo; d += paso) { const q = ramaPos(c, lado, tipo, sg * (STOP_X + d), z); pts.push([q[0], q[1]]); }
+  // la cinta termina donde termina la calle de OSM (p. ej. el enlace de V. Carranza oriente acaba en la calle Lázaro Cárdenas, que ya se dibuja aparte): no se prolonga en línea recta
+  const lim = Math.min(largo, r.L);
+  for (let d = paso; d < lim; d += paso) { const q = ramaPos(c, lado, tipo, sg * (STOP_X + d), z); pts.push([q[0], q[1]]); }
+  const f = ramaPos(c, lado, tipo, sg * (STOP_X + lim), z); pts.push([f[0], f[1]]);
+  pts.termina = r.L <= largo;                       // la calle de OSM acaba aquí (empalma con otra): se deja dibujar la otra calle
   return pts;
 }

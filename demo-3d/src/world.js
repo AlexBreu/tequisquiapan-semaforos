@@ -184,7 +184,7 @@ export function construirMundo() {
         if (!pts) continue;
         cintas.push({ tipo, pts });
         via.cinta(pts, 3.6, 0.065, ADOQ);
-        for (let k = 1; k < pts.length; k++) stubs.push([pts[k - 1], pts[k]]);
+        for (let k = 1; k < pts.length - (pts.termina ? 5 : 0); k++) stubs.push([pts[k - 1], pts[k]]);      // si acaba en otra calle (p. ej. Lázaro Cárdenas), no se tapa esa calle
       }
       // banquetas por los lados exteriores
       for (const cn of cintas) {
