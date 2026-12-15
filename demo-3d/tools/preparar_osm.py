@@ -152,6 +152,64 @@ print("calles prolongadas hasta la calzada:", len(prolongadas))
     "En el dibujo de la maqueta se prolongan hasta el borde; en OSM conviene unirlas al nodo de la calzada si de verdad se conectan.\n"
     "Columnas: metros desde el cruce 1 | vía (openstreetmap.org/way/ID) | nombre | tipo | hueco aprox. al borde dibujado (m)\n"
     + "\n".join("%5d  way/%s  %s  %s  %.1f m" % (a, b, c, d, e) for a, b, c, d, e in sorted(lista)) + "\n", encoding="utf-8")
+# ---------------------------------------------------------------- calles laterales de cada cruce: trazo REAL (entra / sale)
+# La simulación corre sus autos laterales en línea recta y perpendicular a la carretera; en el DIBUJO esa recta se tuerce para seguir la calle real de OSM
+# (con su sentido: una calle de un solo sentido solo entra o solo sale). Cada entrada: {"in": [[x,z]..], "out": [[x,z]..], "uno": 1 si es de un solo sentido}
+CALLE_LAT = ("residential", "tertiary", "unclassified", "living_street")
+STOP_X = 13.5                                                                # = LAT_STOP_X de sim.js: línea de alto de las calles laterales
+def proy_lado(p):
+    mejor = (1e18, 0, None, 0)
+    for i in range(len(cl) - 1):
+        a, b = cl[i], cl[i + 1]; dx, dz = b[0] - a[0], b[1] - a[1]; L2 = dx * dx + dz * dz
+        t = max(0, min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / L2)) if L2 else 0
+        q = (a[0] + t * dx, a[1] + t * dz); d = math.hypot(p[0] - q[0], p[1] - q[1])
+        if d < mejor[0]: mejor = (d, S0 + DS * (i + t), q, 1 if (dx * (p[1] - q[1]) - dz * (p[0] - q[0])) > 0 else -1)
+    return mejor
+def desde_alto(pts_, maxlen=160):
+    """recorta la polilínea (ya orientada hacia afuera de la carretera) para que empiece a STOP_X del eje y mide hasta maxlen."""
+    k = 0
+    while k < len(pts_) and proy_lado(pts_[k])[0] < STOP_X: k += 1
+    if k >= len(pts_): return None
+    if k > 0:
+        d0, d1 = proy_lado(pts_[k - 1])[0], proy_lado(pts_[k])[0]; f = (STOP_X - d0) / max(d1 - d0, 1e-6)
+        ini = (pts_[k - 1][0] + f * (pts_[k][0] - pts_[k - 1][0]), pts_[k - 1][1] + f * (pts_[k][1] - pts_[k - 1][1]))
+        pts_ = [ini] + pts_[k:]
+    out_ = [pts_[0]]; L = 0
+    for a_, b_ in zip(pts_, pts_[1:]):
+        L += math.hypot(b_[0] - a_[0], b_[1] - a_[1]); out_.append(b_)
+        if L >= maxlen: break
+    out_ = dp(out_, 0.8)
+    return [[round(q[0], 1), round(q[1], 1)] for q in out_] if len(out_) >= 2 else None
+lat = {}
+for c in range(5):
+    for sg, lado in ((1, "E"), (-1, "W")):
+        cand = []
+        for i, (tg, nd) in ways.items():
+            if tg.get("highway") not in CALLE_LAT or tg.get("name") == NAME or tg.get("bridge"): continue
+            pts_all = [W(xy(n)) for n in nd]
+            for fin in (0, -1):
+                m = pts_all[0] if fin == 0 else pts_all[-1]
+                d0, s0, q, side = proy_lado(m)
+                if d0 > 20 or side != sg or abs(s0 - S_SIM[c]) > 30: continue
+                pts_ = pts_all if fin == 0 else pts_all[::-1]                  # del borde de la carretera hacia afuera
+                Ltot = sum(math.hypot(b_[0] - a_[0], b_[1] - a_[1]) for a_, b_ in zip(pts_, pts_[1:]))
+                if Ltot < 18: continue                                          # enlaces de un par de metros dentro del cruce
+                ow = tg.get("oneway")
+                if ow in (None, "no"): rol = "ambos"
+                else:
+                    hacia = (fin == -1) if ow == "yes" else (fin == 0)         # el sentido de la vía llega al borde de la carretera
+                    rol = "entra" if hacia else "sale"
+                cand.append((abs(s0 - S_SIM[c]), rol, i, pts_, Ltot, tg.get("highway")))
+        def mejor(roles):
+            ok = sorted([x for x in cand if x[1] in roles], key=lambda x: x[0])
+            return ok[0] if ok else None
+        e_in, e_out = mejor(("entra", "ambos")), mejor(("sale", "ambos"))
+        if not e_in and not e_out: continue
+        ent = {"in": desde_alto(e_in[3]) if e_in else None, "out": desde_alto(e_out[3]) if e_out else None,
+               "uno": 1 if (e_in and e_in[1] == "entra") or (e_out and e_out[1] == "sale") else 0,
+               "w": CLASE.get((e_in or e_out)[5], 6.0), "Lin": round(e_in[4]) if e_in else 0}
+        lat["%d%s" % (c, lado)] = ent
+print("calles laterales con trazo real:", {k: (bool(v["in"]), bool(v["out"]), v["uno"], v["Lin"]) for k, v in sorted(lat.items())})
 # ---------------------------------------------------------------- puentes (QRO 200 sobre la carretera)
 puentes = []
 for i, (tg, nd) in ways.items():
@@ -183,7 +241,7 @@ for i, (tg, nd) in ways.items():
     if tg.get("waterway") in ("stream", "canal", "drain", "river"):
         agua.append(dict(k=tg["waterway"], p=[list(W(p)) for p in dp([xy(n) for n in nd], 1.5)]))
 
-out = dict(cl=dict(s0=S0, ds=DS, p=[list(p) for p in cl]), calles=calles, puentes=puentes, qro=qro, areas=areas, pois=pois, agua=agua,
+out = dict(cl=dict(s0=S0, ds=DS, p=[list(p) for p in cl]), lat=lat, calles=calles, puentes=puentes, qro=qro, areas=areas, pois=pois, agua=agua,
            fuente="© colaboradores de OpenStreetMap (ODbL 1.0), recorte del 15-dic-2026; sin nombres ni datos de contacto")
 (AQUI.parent / "datos" / "osm-escenografia.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 (AQUI / "src" / "geo.js").write_text("// GENERADO por tools/preparar_osm.py. Datos © colaboradores de OpenStreetMap (ODbL 1.0).\nexport const GEO = " + json.dumps(out, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")

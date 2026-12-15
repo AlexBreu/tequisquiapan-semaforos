@@ -144,4 +144,24 @@ for (const d of [0, 1]) {
   let soloRef = 0; for (let t = 0; t < 600; t += 0.1) { ref.paso(0.1); for (const c of ref.ctrls) if (c.aSolo >= 0) soloRef++; }
   ok(soloRef === 0, "la referencia (sin detección) nunca usa la flecha de un solo sentido");
 }
+// 10) calles laterales con giros (V. Carranza): poniente = un solo carril que gira al norte o al sur; oriente = solo se incorpora al norte
+{
+  const sim = new Sim({ escenario: "finde", coordinar: true, semilla: 20261214, deteccion: true, peaton: false });
+  const vistos = {}; let finales = { malX: 0, malRumbo: 0 }, entran = 0, nan = 0;
+  for (let t = 0; t < 1500; t += 0.5) {
+    sim.paso(0.5);
+    for (const L of sim.lanes) if (L.tipo === "lat" && L.c === 1) for (const c of L.cars) {
+      const [x, z, r] = sim.pose(L, c.u, c); if (![x, z, r].every(Number.isFinite)) nan++;
+      const lado = L.lado + (c.mov || "-"); vistos[lado] = (vistos[lado] || 0) + 1;
+      // al final de la ruta el auto debe ir por un carril de su sentido: norte (x>0, rumbo ~0) o sur (x<0, rumbo ~π)
+      if (c.u > L.len - 20) { entran++; const norte = Math.abs(r) < 0.2; if ((c.mov === "N") !== norte) finales.malRumbo++; if ((c.mov === "N") !== (x > 0)) finales.malX++; }
+    }
+  }
+  ok(nan === 0, "poses de las calles laterales de V. Carranza finitas");
+  ok((vistos.WN || 0) > 0 && (vistos.WS || 0) > 0, `poniente: gira al norte (${vistos.WN || 0}) y al sur (${vistos.WS || 0})`);
+  ok((vistos.EN || 0) > 0 && !vistos.ES && !vistos["E-"], `oriente: solo hacia el norte (${vistos.EN || 0}; hacia el sur ${vistos.ES || 0})`);
+  ok(entran > 0 && finales.malRumbo === 0 && finales.malX === 0, `los autos terminan en el carril y rumbo de su giro (${entran} revisados)`);
+  const n = sim.lanes.filter(L => L.tipo === "lat" && L.c === 1 && L.lado === "W").length;
+  ok(n === 1, `poniente de V. Carranza: un solo carril (${n})`);
+}
 process.exit(fallos ? 1 : 0);

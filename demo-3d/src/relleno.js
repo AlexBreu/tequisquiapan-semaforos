@@ -11,6 +11,10 @@ export function rutasRelleno() {
   if (RUTAS) return RUTAS;
   const cl = GEO.cl.p;
   const dEje = (X, Z) => { let m = 1e18; for (let i = 0; i < cl.length; i += 1) { const d = (cl[i][0] - X) ** 2 + (cl[i][1] - Z) ** 2; if (d < m) m = d; } return Math.sqrt(m); };
+  // las calles laterales de cada cruce YA tienen autos simulados (lateral.js / sim.js): el relleno no pasa por ahí para no encimarse
+  const simuladas = [];
+  for (const e of Object.values(GEO.lat || {})) for (const t of ["in", "out"]) if (e[t]) for (let i = 0; i < e[t].length - 1; i++) { const a = e[t][i], b = e[t][i + 1], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4)); for (let k = 0; k <= n; k++) simuladas.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); }
+  const enSimulada = (X, Z) => { for (const q of simuladas) if ((q[0] - X) ** 2 + (q[1] - Z) ** 2 < 49) return true; return false; };
   const tramos = [];
   for (const c of GEO.calles) {
     if (!CLASES.has(c.k)) continue;
@@ -24,7 +28,7 @@ export function rutasRelleno() {
     // tramos contiguos que quedan fuera de la zona de la carretera y a menos de 450 m de ella
     let run = [];
     const cierra = () => { if (run.length >= 10) tramos.push({ p: run, k: c.k, u: c.u }); run = []; };
-    for (const p of pts) { const d = dEje(p[0], p[1]); if (d > MARGEN && d < 450) run.push(p); else cierra(); }
+    for (const p of pts) { const d = dEje(p[0], p[1]); if (d > MARGEN && d < 450 && !enSimulada(p[0], p[1])) run.push(p); else cierra(); }
     cierra();
   }
   RUTAS = [];

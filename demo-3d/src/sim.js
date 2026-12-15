@@ -5,6 +5,7 @@
 // controladores, botón peatonal, preempción, el puente) es ilustración de cómo funcionaría el equipo.
 // No es una microsimulación calibrada ni sustituye una medición en campo.
 import { PLANES } from "./plans.js";
+import { hayRama, largoEntrada } from "./lateral.js";
 
 export const S = [0, 322, 439, 659, 883, 1233];            // distancia de cada cruce al cruce 1, m (OSM)
 export const NOMBRES = ["Niños Héroes", "V. Carranza", "Juárez Pte.", "Lucio Blanco", "Á. Obregón", "Entronque QRO 200"];
@@ -43,14 +44,33 @@ function trayIzq(d, c) {
 
 // calles laterales que alimentan la carretera (lado, carriles, cruce)
 export const LATERALES = [
-  { c: 0, lado: "E", carriles: 1, fase: 0, sOff: 0, giraDer: true },   // entronque en T: Niños Héroes no sigue al poniente; todos giran a la derecha hacia el norte
-  { c: 1, lado: "W", carriles: 1, fase: 0, sOff: 0 },
+  // mov = giros que se permiten desde esa calle, con su proporción (N = hacia el norte, S = hacia el sur); sin mov los autos siguen derecho y cruzan.
+  // fr = fracción del flujo lateral del escenario que aporta esa calle.
+  { c: 0, lado: "E", carriles: 1, fase: 0, sOff: 0, mov: [["N", 1]] },                          // entronque en T: Niños Héroes no sigue al poniente; todos giran a la derecha hacia el norte
+  { c: 1, lado: "W", carriles: 1, fase: 0, sOff: 0, mov: [["N", 0.5], ["S", 0.5]] },           // V. Carranza poniente: calle de UN SOLO sentido y un carril; gira al norte (izquierda) o al sur (derecha). Proporción: SUPUESTO
+  { c: 1, lado: "E", carriles: 1, fase: 0, sOff: 0, mov: [["N", 1]], fr: 0.5 },                // V. Carranza oriente: solo se incorpora hacia el norte (no hay giro hacia el sur). Flujo: SUPUESTO
   { c: 2, lado: "E", carriles: 1, fase: 0, sOff: 0 },
   { c: 3, lado: "E", carriles: 1, fase: 0, sOff: 0 },
   { c: 4, lado: "E", carriles: 1, fase: 0, sOff: 0 },
   { c: 5, lado: "W", carriles: 2, fase: 0, sOff: -11.5 },   // conector EB (par sur)
   { c: 5, lado: "E", carriles: 2, fase: 1, sOff: 11.5 },    // conector WB (par norte)
 ];
+
+// trayectoria (x, s) de un giro desde la línea de alto de una calle lateral hasta un carril de la carretera: Bézier cuadrática y luego recto
+//   m = "N" o "S" (sentido hacia el que se incorpora). Si el sentido queda del mismo lado de la calle es vuelta a la derecha y entra al carril exterior;
+//   si queda del lado contrario es vuelta a la izquierda: cruza el sentido cercano y el camellón y entra al carril interior.
+function rutaGiro(xs, s0, m) {
+  const fin = m === "N" ? 1 : -1;                                              // N queda al este (+), S al oeste (−)
+  const xe = (m === "N" ? 1 : -1) * (Math.sign(xs) === (m === "N" ? 1 : -1) ? LANE_X[1] : LANE_X[0]);
+  const P0 = [xs, s0], P1 = [xe, s0], P2 = [xe, s0 + fin * Math.abs(xs - xe)], pts = []; let Lc = 0;
+  for (let j = 0; j <= 20; j++) {
+    const t = j / 20, a = (1 - t) * (1 - t), b = 2 * t * (1 - t), cc = t * t;
+    const q = [a * P0[0] + b * P1[0] + cc * P2[0], a * P0[1] + b * P1[1] + cc * P2[1]];
+    if (j) Lc += Math.hypot(q[0] - pts[j - 1][0], q[1] - pts[j - 1][1]);
+    pts.push([q[0], q[1], Lc]);
+  }
+  return { pts, L: Lc, fin };
+}
 
 export function rng32(seed) {
   let a = seed >>> 0;
@@ -272,6 +292,7 @@ export class Sim {
     this.seqDir = [0, 0]; this.trayObj = null; this.tray = null;              // modo «tu trayecto»: el auto número N de un sentido se sigue de punta a punta
     this.rngV = rng32(this.opts.semilla + 7);
     this.rngL = LATERALES.map((_, i) => rng32(this.opts.semilla + 100 + i));
+    this.rngM = LATERALES.map((_, i) => rng32(this.opts.semilla + 300 + i));       // giro de cada auto lateral (aparte: la referencia y la propuesta reciben los mismos giros)
     this.rngP = rng32(this.opts.semilla + 500);
     this.offsets = this.calcOffsets(this.planKey);
     this.lanes = []; this.armarCarriles();
@@ -330,7 +351,10 @@ export class Sim {
   }
   get esc() { return PLANES[this.opts.escenario]; }
   qDir(d) { return d === 0 ? this.esc.qNB : this.esc.qSB; }
-  qLat(i) { const l = LATERALES[i]; return l.c === 5 ? this.esc.qLat6 : this.esc.qLat; }
+  qLat(i) { const l = LATERALES[i]; return (l.c === 5 ? this.esc.qLat6 : this.esc.qLat) * (l.fr ?? 1); }
+  // dónde aparecen los autos de una calle lateral: a lo más 90 m de la línea de alto, o el largo de la calle real si es más corta
+  iniLateral(l) { const u0 = LAT_LEN - LAT_STOP_X; return hayRama(l.c, l.lado, "in") ? u0 - Math.min(u0, Math.max(25, largoEntrada(l.c, l.lado))) : 0; }
+  pickMov(i, l) { const r = this.rngM[i](); if (!l.mov) return null; let a = 0; for (const [m, p] of l.mov) { a += p; if (r < a) return m; } return l.mov[l.mov.length - 1][0]; }
   armarCarriles() {
     // carriles principales: dir 0 = norte (NB), 1 = sur (SB); lane 0 = interior, 1 = exterior
     this.main = [[], []];
@@ -366,16 +390,11 @@ export class Sim {
       for (let k = 0; k < l.carriles; k++) {
         const L = { tipo: "lat", idx, c: l.c, lado: l.lado, k, len: 2 * LAT_LEN, cars: [], stopU: LAT_LEN - LAT_STOP_X,
                     stops: [{ u: LAT_LEN - LAT_STOP_X, c: l.c, cab: "L" + l.fase }] };
-        if (l.giraDer) {
-          // vuelta a la derecha hacia el norte (Bézier cuadrática en (x, s)), luego recto por el carril exterior del sentido norte
-          const s0 = S[l.c] + l.sOff + 1.75 + 3.5 * k, xs = LAT_STOP_X, xe = LANE_X[1], pts = []; let Lc = 0;
-          for (let j = 0; j <= 16; j++) {
-            const t = j / 16, a = (1 - t) * (1 - t), b = 2 * t * (1 - t), cc = t * t;
-            const q = [a * xs + b * xe + cc * xe, a * s0 + b * s0 + cc * (s0 + (xs - xe))];
-            if (j) Lc += Math.hypot(q[0] - pts[j - 1][0], q[1] - pts[j - 1][1]);
-            pts.push([q[0], q[1], Lc]);
-          }
-          L.giro = { pts, L: Lc }; L.len = (LAT_LEN - LAT_STOP_X) + Lc + 45;
+        if (l.mov) {
+          const sgn = l.lado === "E" ? 1 : -1, s0 = S[l.c] + l.sOff + sgn * (1.75 + 3.5 * k);
+          L.movs = {}; let Lmax = 0;
+          for (const [m] of l.mov) { L.movs[m] = rutaGiro(sgn * LAT_STOP_X, s0, m); Lmax = Math.max(Lmax, L.movs[m].L); }
+          L.len = (LAT_LEN - LAT_STOP_X) + Lmax + 45;
         }
         ls.push(L); this.lanes.push(L);
       }
@@ -388,7 +407,7 @@ export class Sim {
     return out;
   }
   // --- pose en el mundo (x este, z sur): devuelve [x, z, ángulo]
-  pose(L, u) {
+  pose(L, u, car) {
     if (L.tipo === "main") {
       const s = L.dir === 0 ? DOM0 + u : DOM1 - u;
       const x = (L.dir === 0 ? 1 : -1) * LANE_X[L.k];
@@ -407,9 +426,10 @@ export class Sim {
       // tramo recto hacia afuera por la calle lateral
       return [tr.P2[0] - sg * (a - tr.L), -tr.st, sg > 0 ? Math.PI / 2 : -Math.PI / 2];
     }
-    if (L.giro) {
-      const g = L.giro, u0 = LAT_LEN - LAT_STOP_X, off0 = 1.75 + 3.5 * L.k, s0 = S[L.c] + LATERALES[L.idx].sOff + off0;
-      if (u <= u0) return [LAT_LEN - u, -s0, Math.PI / 2];
+    if (L.movs) {
+      const l0 = LATERALES[L.idx], sgn = l0.lado === "E" ? 1 : -1, g = L.movs[(car && car.mov) || Object.keys(L.movs)[0]];
+      const u0 = LAT_LEN - LAT_STOP_X, s0 = S[L.c] + l0.sOff + sgn * (1.75 + 3.5 * L.k);
+      if (u <= u0) return [sgn * (LAT_LEN - u), -s0, sgn > 0 ? Math.PI / 2 : -Math.PI / 2];
       const a = u - u0;
       if (a <= g.L) {
         let k = 1; while (k < g.pts.length - 1 && g.pts[k][2] < a) k++;
@@ -417,7 +437,7 @@ export class Sim {
         return [p0[0] + f * (p1[0] - p0[0]), -(p0[1] + f * (p1[1] - p0[1])), Math.atan2(-(p1[0] - p0[0]), p1[1] - p0[1])];
       }
       const e = g.pts[g.pts.length - 1];
-      return [e[0], -(e[1] + (a - g.L)), 0];
+      return [e[0], -(e[1] + g.fin * (a - g.L)), g.fin > 0 ? 0 : Math.PI];
     }
     const l = LATERALES[L.idx];
     const s = S[l.c] + l.sOff;
@@ -463,10 +483,10 @@ export class Sim {
     }
     LATERALES.forEach((l, i) => {
       while (this.t >= this.latNext[i]) {
-        const L = this.lat[i][Math.floor(this.rngL[i]() * this.lat[i].length)];
+        const L = this.lat[i][Math.floor(this.rngL[i]() * this.lat[i].length)], mv = this.pickMov(i, l), ini = this.iniLateral(l);
         const lead = L.cars[L.cars.length - 1];
-        if (!lead || lead.u - lead.len > 9) {
-          const veh = this.nuevoVehiculo("car"); veh.u = 0; veh.v = 6; veh.v0 = 9.5 * (0.9 + 0.2 * this.rngV()); veh.lane = L; veh.lat = true; veh.t0 = this.t;
+        if (!lead || lead.u - lead.len > ini + 9) {
+          const veh = this.nuevoVehiculo("car"); veh.u = ini; veh.u0 = ini; veh.mov = mv; veh.v = 6; veh.v0 = 9.5 * (0.9 + 0.2 * this.rngV()); veh.lane = L; veh.lat = true; veh.t0 = this.t;
           L.cars.push(veh);
         }
         this.latNext[i] = this.expo(i + 2, this.qLat(i));
@@ -545,7 +565,7 @@ export class Sim {
       if (this.M.porDir[L.dir].length > 200) this.M.porDir[L.dir].shift();
       this.M.salidas++;
     } else {
-      this.M.latDemora.push(Math.max(0, T - L.len / c.v0));
+      this.M.latDemora.push(Math.max(0, T - (L.len - (c.u0 || 0)) / c.v0));
       if (this.M.latDemora.length > 200) this.M.latDemora.shift();
     }
   }

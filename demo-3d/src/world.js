@@ -7,6 +7,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { Lote } from "./geom.js";
 import { GEO } from "./geo.js";
 import { P, centro, normal, giro, distEje } from "./marco.js";
+import { hayRama, cintaLateral } from "./lateral.js";
 import { S, C6, BAHIAS, POCKET_LEN, STOP_BACK, LEFT_X, LATERALES, LAT_LEN, BRIDGE_S, rng32 } from "./sim.js";
 
 export const Z = s => -s;                    // marco recto de la simulación: chainage (norte +) -> z
@@ -162,13 +163,38 @@ export function construirMundo() {
 
   // ---- calles laterales del simulador (tramos de 100 m perpendiculares a la carretera) y salidas sin semáforo
   const stubs = [];
+  // desplaza una polilínea hacia un lado (d>0: a la izquierda del sentido de los puntos) para dibujar banquetas
+  const desplaza = (pts, d) => pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)]; const tx = b[0] - a[0], tz = b[1] - a[1], l = Math.hypot(tx, tz) || 1; return [p[0] - tz / l * d, p[1] + tx / l * d]; });
   const lateral = (c, lado, sOff, semaforo) => {
-    const sg = lado === "E" ? 1 : -1, s = S[c] + sOff, a = P(sg * 10, s), b = P(sg * (10 + LAT_LEN), s);
-    stubs.push([a, b]);
-    via.cinta([a, b], 8.2, 0.065, ADOQ);
-    for (const dz of [5.3, -5.3]) { const a2 = P(sg * 10, s + dz), b2 = P(sg * (10 + LAT_LEN), s + dz); via.cinta([a2, b2], 2.0, 0.1, ACERA); }
-    for (let x = 0; x < LAT_LEN; x += 8) quadF(marcas, sg * (16 + x) - 1.5, sg * (16 + x) + 1.5, s - 0.06, s + 0.06, 0.14, 0xe8dfc9);
-    if (semaforo) for (let k = -3; k <= 3; k++) quadF(marcas, sg * 14.5, sg * 15.1, s + k * 1.1 - 0.27, s + k * 1.1 + 0.27, 0.15, 0xf5f3ea);
+    const sg = lado === "E" ? 1 : -1, s = S[c] + sOff, off = sg * 1.75;
+    const hayIn = hayRama(c, lado, "in"), hayOut = hayRama(c, lado, "out");
+    if (!hayIn && !hayOut) {
+      // sin calle real en OSM en ese lado: tramo recto y perpendicular de 100 m (como la simulación)
+      const a = P(sg * 10, s), b = P(sg * (10 + LAT_LEN), s);
+      stubs.push([a, b]);
+      via.cinta([a, b], 8.2, 0.065, ADOQ);
+      for (const dz of [5.3, -5.3]) { const a2 = P(sg * 10, s + dz), b2 = P(sg * (10 + LAT_LEN), s + dz); via.cinta([a2, b2], 2.0, 0.1, ACERA); }
+      for (let x = 0; x < LAT_LEN; x += 8) quadF(marcas, sg * (16 + x) - 1.5, sg * (16 + x) + 1.5, s - 0.06, s + 0.06, 0.14, 0xe8dfc9);
+    } else {
+      // calle(s) reales de OSM torcidas: una cinta de un carril por la que entra y otra por la que sale (si la calle es de un solo sentido, solo la que existe)
+      const cintas = [];
+      for (const tipo of ["in", "out"]) {
+        if (!(tipo === "in" ? hayIn : hayOut)) continue;
+        const z = -(s + (tipo === "in" ? off : -off)), pts = cintaLateral(c, lado, tipo, z, 100);
+        if (!pts) continue;
+        cintas.push({ tipo, pts });
+        via.cinta(pts, 3.6, 0.065, ADOQ);
+        for (let k = 1; k < pts.length; k++) stubs.push([pts[k - 1], pts[k]]);
+      }
+      // banquetas por los lados exteriores
+      for (const cn of cintas) {
+        const otra = cintas.find(x => x !== cn), p0 = cn.pts[0], q0 = otra ? otra.pts[0] : null;
+        const n = desplaza(cn.pts, 1)[0], izq = (n[0] - p0[0]) * (p0[0] - (q0 ? q0[0] : p0[0] - 1)) + (n[1] - p0[1]) * (p0[1] - (q0 ? q0[1] : p0[1])) > 0;
+        for (const lado2 of (otra ? [izq ? 1 : -1] : [1, -1])) via.cinta(desplaza(cn.pts, lado2 * 2.6), 1.5, 0.1, ACERA);
+      }
+    }
+    if (semaforo && hayIn) for (let k = -1; k <= 1; k++) quadF(marcas, sg * 14.5, sg * 15.1, s + off + k * 1.1 - 0.27, s + off + k * 1.1 + 0.27, 0.15, 0xf5f3ea);
+    else if (semaforo) for (let k = -3; k <= 3; k++) quadF(marcas, sg * 14.5, sg * 15.1, s + k * 1.1 - 0.27, s + k * 1.1 + 0.27, 0.15, 0xf5f3ea);
   };
   for (const l of LATERALES) lateral(l.c, l.lado, l.sOff, true);
   // el cruce 1 (Niños Héroes) es un entronque en T: la calle llega solo por el oriente y del lado poniente no sigue (hay una plaza)

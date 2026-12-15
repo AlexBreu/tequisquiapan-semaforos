@@ -4,6 +4,7 @@ import { Acumulador, Z } from "./world.js";
 import { S, DOM0, DOM1, C6, LATERALES, LAT_LEN, LAT_STOP_X, LANE_X, STOP_BACK, BAHIAS, LEFT_X } from "./sim.js";
 import { aMundo, aMundo3, P, giro } from "./marco.js";
 import { rutasRelleno, poseRelleno } from "./relleno.js";
+import { poseLateral } from "./lateral.js";
 
 const SC = [S[0], S[1], S[2], S[3], S[4], 1233];             // centro de cada cruce (m)
 
@@ -289,8 +290,8 @@ export class SimView {
   poseTray() {
     const c = this.sim.tray;
     if (!c || !c.lane) return null;
-    const [x0, z0, rot0] = this.sim.pose(c.lane, c.u);
-    const [X, Z, rot] = aMundo(x0 + (c.xoff || 0), z0, rot0);
+    const [x0, z0, rot0] = this.sim.pose(c.lane, c.u, c);
+    const [X, Z, rot] = poseLateral(c.lane, x0, z0) || aMundo(x0 + (c.xoff || 0), z0, rot0);
     return { X, Z, rot };
   }
   // ------------------------------------------------------------------ cuadro a cuadro
@@ -300,14 +301,14 @@ export class SimView {
     const ambs = sim.ambs;
     for (const L of sim.lanes) {
       for (const c of L.cars) {
-        const [x0, z0, rot0] = sim.pose(L, c.u);
+        const [x0, z0, rot0] = sim.pose(L, c.u, c);
         let x = x0 + (c.xoff || 0), z = z0;
         // ceden el paso a la ambulancia: el carril interior se corre hacia afuera
         let tgt = 0;
         if (L.tipo === "main" && L.k === 0) for (const a of ambs) if (a.dir === L.dir && a.u < c.u + 8 && c.u - a.u < 90) tgt = 1.35;
         c.sh = (c.sh || 0) + (tgt - (c.sh || 0)) * Math.min(1, dtReal * 3);
         if (c.sh > 0.01) x += (L.dir === 0 ? 1 : -1) * c.sh;
-        const [Xw, Zw, rot] = aMundo(x, z, rot0);
+        const wl = poseLateral(L, x, z), [Xw, Zw, rot] = wl || aMundo(x, z, rot0);      // las calles laterales se tuercen al trazo real de OSM
         tmp.position.set(Xw, 0.14, Zw); tmp.rotation.set(0, rot, 0); tmp.updateMatrix();
         if (c.len > 6) {
           if (nb < 120) { this.buses.setMatrixAt(nb, tmp.matrix); this.lucesB.setMatrixAt(nb, tmp.matrix); this.buses.setColorAt(nb, this.cols[(c.col + 3) % 8]); nb++; }
