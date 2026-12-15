@@ -12,6 +12,11 @@ const movil = matchMedia("(max-width: 760px)").matches;
 
 // ---------------------------------------------------------------- renderer y cámara
 const canvas = $("lienzo");
+// sin WebGL (navegador o equipo antiguo) la página no puede dibujar el 3D: se muestra una explicación y el enlace al estudio
+{ const gl = document.createElement("canvas"); if (!(gl.getContext("webgl2") || gl.getContext("webgl"))) {
+  document.body.innerHTML = '<div style="max-width:520px;margin:12vh auto;padding:0 20px;font:16px/1.5 system-ui,sans-serif;color:#e9eef5"><h1 style="font-size:22px">Este navegador no puede mostrar el 3D</h1><p>La maqueta necesita WebGL y aquí no está disponible. Prueba con otro navegador, o abre el estudio con los datos y los cálculos, que no lo necesita.</p><p><a style="color:#45d6ff" href="../estudio/">Abrir el estudio →</a></p><img alt="La curva del primer cruce en la maqueta" style="width:100%;border-radius:10px;margin-top:10px" src="capturas/01-curva-y-escenografia.png"></div>';
+  document.body.style.background = "#0b1118"; throw new Error("WebGL no disponible");
+} }
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(devicePixelRatio, movil ? 1.5 : 2));
 renderer.shadowMap.enabled = !movil; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -186,11 +191,11 @@ const PASOS_TODOS = [
   { t: "Los semáforos se hablan", v: "enlace", o: { ing: true }, marca: { pos: [18.5, 6, -S[2] + 4], txt: "Reloj maestro (cruce 3)" },
     d: "Cada gabinete está enlazado por radio o fibra. El cruce 3 hace de reloj maestro y manda la hora a los demás en cada ciclo (esferas azules). Así comparten ciclo y desfases. Cuando uno decide algo importante, como una ambulancia, avisa a los demás." },
   { t: "La onda verde", v: "c3", o: {},
-    d: "Los desfases del estudio hacen que un pelotón que sale con verde encuentre verde en el siguiente cruce. En el diagrama espacio-tiempo, las franjas verdes se desplazan de un cruce al siguiente y las líneas de los autos las siguen sin parar. El ámbar es la flecha de izquierda." , diag: true },
+    d: "Los desfases del estudio hacen que un pelotón que sale con verde encuentre verde en el siguiente cruce. En el diagrama espacio-tiempo, las franjas verdes se desplazan de un cruce al siguiente y las líneas de los autos las siguen con menos paradas: en el mejor caso, cerca de 1 de cada 8 pasa sin detenerse. El ámbar es la flecha de izquierda." , diag: true },
   { t: "Cada cruce decide solo", v: "c3", o: { ing: true },
     d: "El controlador sigue el plan del estudio, pero si no hay nadie en la calle lateral salta esa fase y regresa el verde a la carretera. Si la fila lateral se vacía antes, la termina antes. Así nadie espera verde sin autos." },
   { t: "El puente de hoy", v: "puente", o: {}, marca: { pos: [0, 10, Z(BRIDGE_S)], txt: "Puente peatonal (ubicación aproximada)" },
-    d: "Este puente queda del lado de San Juan del Río, antes de V. Carranza, y obliga a subir y bajar rampas. Con rampas accesibles, el estudio estima un recorrido de 234 a 379 m: de 4,8 a 7,6 veces el tiempo de cruzar a nivel. Según el autor, la parada del camión está del lado este, y muchos estudiantes cruzan por abajo, entre los autos, y se exponen (testimonio, sin medir). La ubicación es aproximada: falta una foto o medidas." },
+    d: "Este puente queda del lado de San Juan del Río, antes de V. Carranza, y obliga a subir y bajar rampas. Con rampas accesibles, el estudio estima un recorrido de 234 a 379 m: de 4,8 a 7,1 veces el tiempo de cruzar a nivel (con una espera escalonada ideal, que es un supuesto). Según el autor, la parada del camión está del lado este, y muchos estudiantes cruzan por abajo, entre los autos, y se exponen (testimonio, sin medir). La ubicación es aproximada: falta una foto o medidas." },
   { t: "Sin puente, con fase peatonal", v: "puente", o: { puente: false },
     d: "Se retira el puente y se sustituye por una fase peatonal a nivel, con botón y refugio (los dos pasos siguientes). Así el cruce vuelve a ser corto y directo. Retirarlo depende de la SICT (la carretera es federal) y de un conteo previo de quién lo usa realmente." },
   { t: "El botón peatonal", v: "boton", o: { puente: false }, marca: { pos: [12.4, 2.2, BOTON_Z], txt: "Botón peatonal" },
@@ -208,7 +213,7 @@ const PASOS_TODOS = [
   { t: "Antes y después", v: "antesdespues", o: { vista: "cmp", puente: false },
     d: "Misma demanda y mismos autos en ambos lados. Referencia (arriba o izquierda): semáforos sin coordinar, sin detección ni prioridad; no es el estado actual, que no se ha medido. Propuesta (abajo o derecha): onda verde, lazos y prioridad." },
   { t: "Fin de semana", v: "general", o: { esc: "finde", puente: false },
-    d: "Con flecha de izquierda, el fin de semana queda al límite. Sin fase peatonal cabe con un ciclo largo, de 115 s (saturación 0,94). Con fase peatonal en dos etapas y un tope de 60 s de espera (un supuesto), se satura: 1,11, y la fila crece. Cuánta espera se tolera al peatón decide el resultado." },
+    d: "Con flecha de izquierda, el fin de semana queda al límite. Sin fase peatonal cabe con un ciclo largo, de 115 s (saturación 0,94). Con fase peatonal en dos etapas y un tope de 60 s de espera (un supuesto), se satura: 1,11, y la fila crece. Con un tope de 90 s cabe con el mismo ciclo (0,94). Cuánta espera se tolera al peatón decide el resultado." },
   { t: "Día de feria o puente", v: "todo", o: { esc: "feria", puente: false },
     d: "Con la demanda de una feria o un puente largo la saturación sube a 1,6. Ahí los semáforos no bastan: hace falta gestión de tránsito, que este estudio no analiza." },
   { t: "Ahora te toca a ti", v: "general", o: { puente: false }, final: true,

@@ -2,6 +2,7 @@
   "name": "tequisquiapan-semaforos-3d",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "description": "Demo 3D de los semáforos coordinados propuestos para el acceso norte de Tequisquiapan",
   "scripts": {
     "build": "esbuild src/main.js --bundle --minify --target=es2019 --outfile=dist/app.js",

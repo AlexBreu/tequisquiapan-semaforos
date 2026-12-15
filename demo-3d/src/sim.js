@@ -168,7 +168,7 @@ class Ctrl {
       case "MG":
         if (pr) { this.forceOff = Math.max(this.forceOff, t + 4); break; }     // retiene el verde de la carretera
         if (t >= this.forceOff && this.tIn >= G_MAIN_MIN) {
-          const hayLat = o.deteccion ? (this.latCall[0] || this.latCall[1] || this.pedCall) : true;
+          const hayLat = o.deteccion ? (this.latCall[0] || this.latCall[1] || this.pedCall || (this.tieneBahia && this.plan.Gi > 0 && this.izqCall)) : true;   // una flecha con autos esperando también cierra el verde de la carretera
           if (!hayLat) { this.forceOff = this.proximoForceOff(t + 1, 1); this.salto++; break; }
           this.servir = o.deteccion ? [this.latCall[0] || (this.nLat === 1 && this.pedCall), this.latCall[1]] : [true, true];
           this.irA("MY");
@@ -627,7 +627,7 @@ export class Sim {
       } else if (p.estado === "cruza" || p.estado === "refugio") {
         if (p.estado === "refugio") {
           if (ct.pedDisplay === "W" && 13 / p.v + 1 <= ct.tHastaVerde()) p.estado = "cruza";
-          else this.bloquear(p);
+          else { ct.llamarPeaton(); this.bloquear(p); }   // en el refugio vuelve a pedir el verde: antes esperaba sin llamada y se quedaba varado minutos
           continue;
         }
         const x1 = p.x + dir * p.v * dt;

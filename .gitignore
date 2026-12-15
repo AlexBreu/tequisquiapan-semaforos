@@ -3,3 +3,4 @@ _preview/
 *.bak
 __pycache__/
 .DS_Store
+*.osm
