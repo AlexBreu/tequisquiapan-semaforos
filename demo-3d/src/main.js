@@ -173,7 +173,7 @@ const PASOS = [
   { t: "El tramo: 6 semáforos en 1,2 km", v: "todo", o: {},
     d: "De sur a norte: Niños Héroes, V. Carranza, Juárez Poniente, Lucio Blanco, Á. Obregón y el entronque con la QRO 200. Carranza y Juárez están a solo 117 m: sus colas se tocan, por eso deben decidir juntos." },
   { t: "La curva del primer cruce", v: "c1", o: {}, marca: { pos: [0, 10, 55], txt: "Curva de unos 60°" },
-    d: "Viniendo de San Juan del Río, la carretera gira antes del primer semáforo. Está dibujada con la geometría real del mapa. Según el mapa, en este primer cruce solo hay bahía de izquierda hacia el sur. En los cruces 3 y 4 hay en los dos sentidos y en los demás, hacia el norte." },
+    d: "Viniendo de San Juan del Río, la carretera gira antes del primer semáforo. Está dibujada con la geometría real del mapa. Este primer cruce es un entronque en T: Niños Héroes llega solo por el oriente y del otro lado sigue una plaza, no una calle. Según el mapa, aquí solo hay bahía de izquierda hacia el sur, y los autos de Niños Héroes giran a la derecha, hacia el norte. En los cruces 3 y 4 hay en los dos sentidos y en los demás, hacia el norte." },
   { t: "Cada cruce tiene flecha de izquierda", v: "flecha", o: {}, marca: { pos: [1.75, 7.4, -430], txt: "Flecha de izquierda" },
     d: "Por testimonio ciudadano (por confirmar con un cronómetro), el orden hoy es: flecha de izquierda del norte y del sur a la vez, rojo corto, verde de frente en los dos sentidos, todo rojo y, al final, la calle lateral. Las bahías vienen del mapa." },
   { t: "Piden la flecha con un lazo", v: "flecha", o: { ing: true }, marca: { pos: [1.75, 1.5, -426], txt: "Lazo de la bahía" },

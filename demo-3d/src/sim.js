@@ -42,7 +42,7 @@ function trayIzq(d, c) {
 
 // calles laterales que alimentan la carretera (lado, carriles, cruce)
 export const LATERALES = [
-  { c: 0, lado: "E", carriles: 1, fase: 0, sOff: 0 },
+  { c: 0, lado: "E", carriles: 1, fase: 0, sOff: 0, giraDer: true },   // entronque en T: Niños Héroes no sigue al poniente; todos giran a la derecha hacia el norte
   { c: 1, lado: "W", carriles: 1, fase: 0, sOff: 0 },
   { c: 2, lado: "E", carriles: 1, fase: 0, sOff: 0 },
   { c: 3, lado: "E", carriles: 1, fase: 0, sOff: 0 },
@@ -343,6 +343,17 @@ export class Sim {
       for (let k = 0; k < l.carriles; k++) {
         const L = { tipo: "lat", idx, c: l.c, lado: l.lado, k, len: 2 * LAT_LEN, cars: [], stopU: LAT_LEN - LAT_STOP_X,
                     stops: [{ u: LAT_LEN - LAT_STOP_X, c: l.c, cab: "L" + l.fase }] };
+        if (l.giraDer) {
+          // vuelta a la derecha hacia el norte (Bézier cuadrática en (x, s)), luego recto por el carril exterior del sentido norte
+          const s0 = S[l.c] + l.sOff + 1.75 + 3.5 * k, xs = LAT_STOP_X, xe = LANE_X[1], pts = []; let Lc = 0;
+          for (let j = 0; j <= 16; j++) {
+            const t = j / 16, a = (1 - t) * (1 - t), b = 2 * t * (1 - t), cc = t * t;
+            const q = [a * xs + b * xe + cc * xe, a * s0 + b * s0 + cc * (s0 + (xs - xe))];
+            if (j) Lc += Math.hypot(q[0] - pts[j - 1][0], q[1] - pts[j - 1][1]);
+            pts.push([q[0], q[1], Lc]);
+          }
+          L.giro = { pts, L: Lc }; L.len = (LAT_LEN - LAT_STOP_X) + Lc + 45;
+        }
         ls.push(L); this.lanes.push(L);
       }
       return ls;
@@ -372,6 +383,18 @@ export class Sim {
       }
       // tramo recto hacia afuera por la calle lateral
       return [tr.P2[0] - sg * (a - tr.L), -tr.st, sg > 0 ? Math.PI / 2 : -Math.PI / 2];
+    }
+    if (L.giro) {
+      const g = L.giro, u0 = LAT_LEN - LAT_STOP_X, off0 = 1.75 + 3.5 * L.k, s0 = S[L.c] + LATERALES[L.idx].sOff + off0;
+      if (u <= u0) return [LAT_LEN - u, -s0, Math.PI / 2];
+      const a = u - u0;
+      if (a <= g.L) {
+        let k = 1; while (k < g.pts.length - 1 && g.pts[k][2] < a) k++;
+        const p0 = g.pts[k - 1], p1 = g.pts[k], f = (a - p0[2]) / Math.max(p1[2] - p0[2], 1e-6);
+        return [p0[0] + f * (p1[0] - p0[0]), -(p0[1] + f * (p1[1] - p0[1])), Math.atan2(-(p1[0] - p0[0]), p1[1] - p0[1])];
+      }
+      const e = g.pts[g.pts.length - 1];
+      return [e[0], -(e[1] + (a - g.L)), 0];
     }
     const l = LATERALES[L.idx];
     const s = S[l.c] + l.sOff;

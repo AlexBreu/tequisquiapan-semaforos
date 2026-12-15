@@ -171,7 +171,8 @@ export function construirMundo() {
     if (semaforo) for (let k = -3; k <= 3; k++) quadF(marcas, sg * 14.5, sg * 15.1, s + k * 1.1 - 0.27, s + k * 1.1 + 0.27, 0.15, 0xf5f3ea);
   };
   for (const l of LATERALES) lateral(l.c, l.lado, l.sOff, true);
-  for (const [c, sg] of [[0, -1], [2, -1], [3, -1], [4, -1], [1, 1]]) lateral(c, sg > 0 ? "E" : "W", 0, false);
+  // el cruce 1 (Niños Héroes) es un entronque en T: la calle llega solo por el oriente y del lado poniente no sigue (hay una plaza)
+  for (const [c, sg] of [[2, -1], [3, -1], [4, -1], [1, 1]]) lateral(c, sg > 0 ? "E" : "W", 0, false);
   const cercaStub = (X, Zz) => { for (const [a, b] of stubs) { const dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz, t = Math.max(0, Math.min(1, ((X - a[0]) * dx + (Z0(Zz) - a[1]) * dz) / L2)); if (Math.hypot(X - a[0] - t * dx, Zz - a[1] - t * dz) < 7) return true; } return false; };
   function Z0(v) { return v; }
   // reserva: carretera + banquetas + áreas verdes junto a ella, y los tramos laterales
@@ -212,6 +213,15 @@ export function construirMundo() {
     if (rnd() < 0.5) verde.esfera(1.4 * esc, X + R(-0.9, 0.9), 4.7 * esc, Zz + R(-0.9, 0.9), col, 0.9);
   };
   const enPoli = (poly, n, fn) => { const b = caja2d(poly); if (!b) return; let hechos = 0, int = 0; while (hechos < n && int++ < n * 20) { const X = R(-b.w / 2, b.w / 2), Zz = R(-b.d / 2, b.d / 2), c = Math.cos(b.ry), s = Math.sin(b.ry); const p = [b.x + X * c + Zz * s, b.z - X * s + Zz * c]; if (dentro(p, poly)) { fn(p); hechos++; } } };
+  // plaza del lado poniente del cruce 1: Niños Héroes llega solo por el oriente y del otro lado sigue una plaza (referencia: foto aérea de Alex; forma y tamaño aproximados)
+  {
+    const [Xp, Zp] = P(-33, S[0] - 3), Rp = 16, anillo = [];
+    for (let k = 0; k < 24; k++) { const an = (k / 24) * Math.PI * 2; anillo.push([Xp + Math.cos(an) * Rp, Zp + Math.sin(an) * Rp]); }
+    suelo.poligono(anillo, 0.05, 0xc9bfa8);
+    edif.cilindro(3.4, 0.45, Xp, 0.05, Zp, 0xd9d3c3, 14); edif.cilindro(2.7, 0.2, Xp, 0.5, Zp, 0x9fb7a0, 14);
+    for (let k = 0; k < 8; k++) { const an = (k / 8) * Math.PI * 2 + 0.2; arbol(Xp + Math.cos(an) * 11, Zp + Math.sin(an) * 11, 1.1); edif.caja(1.8, 0.45, 0.5, Xp + Math.cos(an + 0.2) * 7.5, 0, Zp + Math.sin(an + 0.2) * 7.5, 0x7a5a3e, -an); }
+    marca(Xp, Zp, Rp + 2);
+  }
   const tinaco = (X, y, Zz) => { edif.cilindro(0.65, 1.25, X, y + 0.35, Zz, 0xf2f2ee, 8); edif.caja(1.0, 0.35, 1.0, X, y, Zz, 0x9a9a94); };
   const hoteles = [];
   for (const a of GEO.areas) {
