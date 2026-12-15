@@ -217,7 +217,8 @@ const PASOS_TODOS = [
   { t: "Día de feria o puente", v: "todo", o: { esc: "feria", puente: false },
     d: "Con la demanda de una feria o un puente largo la saturación sube a 1,6. Ahí los semáforos no bastan: hace falta gestión de tránsito, que este estudio no analiza." },
   { t: "Ahora te toca a ti", v: "general", o: { puente: false }, final: true,
-    d: "Recorre la carretera en «Tu trayecto»: un mismo auto con y sin la propuesta. O prueba el botón peatonal, manda una ambulancia, cambia la demanda o compara antes y después. Todo vive en el panel. Los números del estudio y los supuestos están en el estudio completo." },
+    d: "Recorre la carretera en «Tu trayecto»: un mismo auto con y sin la propuesta. O prueba el botón peatonal, manda una ambulancia, cambia la demanda o compara antes y después. Todo vive en el panel. Los números del estudio y los supuestos están en el estudio completo.",
+    dm: "Recorre la carretera en «Trayecto»: un mismo auto con y sin la propuesta, en entre semana, fin de semana o feria. Los números del estudio y sus supuestos están en «Estudio»." },
 ];
 // en celular se omiten los pasos que no caben bien en pantalla vertical (a petición de Alex) y dos conservan el encuadre sin desplazar
 const OMITIR_MOVIL = ["El puente de hoy", "Sin puente, con fase peatonal", "El botón peatonal", "Cruzar en dos etapas", "El entronque con la QRO 200", "Antes y después"];
@@ -230,7 +231,7 @@ function tourIr(n) {
   const p = PASOS[n];
   est.tour = { n, t: 0, dur: durPaso(p), pausa: est.tour ? est.tour.pausa : false };
   document.body.classList.add("en-tour"); $("tour").classList.add("v");
-  $("tour-t").textContent = `${n + 1}/${PASOS.length} · ${p.t}`; $("tour-d").textContent = p.d;
+  $("tour-t").textContent = `${n + 1}/${PASOS.length} · ${p.t}`; $("tour-d").textContent = (movil && p.dm) || p.d;
   $("tour-sig").textContent = p.final ? "Explorar" : "Siguiente →";
   $("tour-pausa").textContent = est.tour.pausa ? "▶" : "❚❚";
   document.body.classList.toggle("final", !!p.final);

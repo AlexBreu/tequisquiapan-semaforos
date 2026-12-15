@@ -98,6 +98,7 @@ body.panel-cerrado #panel,body.en-tour #panel,body.en-tour #der{display:none}
 body.final #tour-libre{display:none}
 #tour-datos{display:none;text-decoration:none;color:inherit;white-space:nowrap}
 body.final #tour-datos{display:inline-block}
+.solo-mv{display:none}
 #tour-tray{display:none;white-space:nowrap}
 body.final #tour-tray{display:inline-block}
 /* modo «tu trayecto» */
@@ -128,7 +129,9 @@ body:not(.ing) .solo-ing{display:none}
   #tour-d{font-size:13px;line-height:1.38}
   #tour .btn{padding:6px 9px;font-size:13px}
   #tour-libre,#tour-datos,#tour-tray{flex:1;text-align:center}
-  body.final #tour-pausa{display:none}
+  .solo-mv{display:inline}
+  body.final #tour-pausa,body.final #tour-ant,body.final #tour-sig,body.final #tour-x,body.final #tour-libre{display:none}   /* al terminar el recorrido en celular solo quedan Trayecto y Estudio */
+  body.final #tour-tray,body.final #tour-datos{padding:12px 9px;font-size:15px;font-weight:600}
   #tray{bottom:10px;width:calc(100vw - 20px);padding:10px 12px 8px}
   #tray-t{font-size:16px}
   #tray-d{font-size:13px}
@@ -250,7 +253,7 @@ body:not(.ing) .solo-ing{display:none}
 
 <div id="tour" class="glass">
   <div id="tour-t"></div><div id="tour-d"></div>
-  <div class="fila"><button class="btn" id="tour-ant" aria-label="Paso anterior">←</button><button class="btn" id="tour-pausa" aria-label="Pausar el recorrido">❚❚</button><button class="btn princ" id="tour-sig">Siguiente →</button><button class="btn" id="tour-libre">Explorar libre</button><button class="btn" id="tour-tray">🚗 Tu trayecto</button><a class="btn" id="tour-datos" href="../estudio/" target="_blank" rel="noopener">Datos duros ↗</a><button class="btn" id="tour-x" aria-label="Cerrar el recorrido">✕</button></div>
+  <div class="fila"><button class="btn" id="tour-ant" aria-label="Paso anterior">←</button><button class="btn" id="tour-pausa" aria-label="Pausar el recorrido">❚❚</button><button class="btn princ" id="tour-sig">Siguiente →</button><button class="btn" id="tour-libre">Explorar libre</button><button class="btn" id="tour-tray">🚗 <span class="solo-pc">Tu t</span><span class="solo-mv">T</span>rayecto</button><a class="btn" id="tour-datos" href="../estudio/" target="_blank" rel="noopener"><span class="solo-pc">Datos duros</span><span class="solo-mv">Estudio</span> ↗</a><button class="btn" id="tour-x" aria-label="Cerrar el recorrido">✕</button></div>
   <div id="tour-barra"></div>
 </div>
 
