@@ -28,6 +28,32 @@ ways = {}
 for w in root.findall("way"):
     ways[w.get("id")] = ({t.get("k"): t.get("v") for t in w.findall("tag")}, [n.get("ref") for n in w.findall("nd")])
 
+# ---------------------------------------------------------------- FUSIONES por testimonio
+# En OSM V. Carranza al poniente del cruce 2 son DOS vías de un solo sentido (418878645 entra, 1444792118 sale), separadas hasta ~11 m. Alex (2026-12-15)
+# dice que en la realidad es UNA calle de doble sentido. Solo en el DIBUJO y la simulación se fusionan en su línea media (OSM sigue con dos vías).
+FUSIONES = [("418878645", "1444792118")]
+def _pt_cercano(p, pts):
+    m = (1e18, None)
+    for a_, b_ in zip(pts, pts[1:]):
+        dx, dy = b_[0] - a_[0], b_[1] - a_[1]; L2 = dx * dx + dy * dy
+        t = max(0, min(1, ((p[0] - a_[0]) * dx + (p[1] - a_[1]) * dy) / L2)) if L2 else 0
+        q = (a_[0] + t * dx, a_[1] + t * dy); d = math.hypot(p[0] - q[0], p[1] - q[1])
+        if d < m[0]: m = (d, q)
+    return m[1]
+for ia, ib in FUSIONES:
+    if ia not in ways or ib not in ways: continue
+    ta, na = ways[ia]; tb, nb = ways[ib]
+    A = [xy(n) for n in na]; B = [xy(n) for n in nb]
+    mid = []
+    for q in A:
+        r_ = _pt_cercano(q, B); mid.append(((q[0] + r_[0]) / 2, (q[1] + r_[1]) / 2))
+    ids = []
+    for k, (x_, y_) in enumerate(mid):
+        nid = "f%s_%d" % (ia, k); nodes[nid] = (LAT0 + y_ / KY, LON0 + x_ / KX); ids.append(nid)
+    ways["f" + ia] = ({"highway": ta.get("highway", "residential"), "name": ta.get("name"), "oneway": "no"}, ids)
+    del ways[ia]; del ways[ib]
+    print("fusionadas", ia, "+", ib, "->", len(ids), "puntos")
+
 def dp(pts, eps):
     if len(pts) < 3: return pts
     (ax, ay), (bx, by) = pts[0], pts[-1]; dx, dy = bx - ax, by - ay; L = math.hypot(dx, dy) or 1e-9
@@ -106,6 +132,9 @@ def dist_eje(X, Z):
 # ---------------------------------------------------------------- calles
 CLASE = {"residential": 6.0, "service": 4.6, "tertiary": 8.0, "secondary": 9.0, "unclassified": 6.5, "living_street": 5.0,
          "track": 3.2, "pedestrian": 4.0, "tertiary_link": 5.5, "primary_link": 5.5, "primary": 8.0, "path": 2.0, "footway": 1.6}
+ways_por_nodo = {}
+for wid_, (tg_, nd_) in ways.items():
+    for n_ in set(nd_): ways_por_nodo.setdefault(n_, []).append((wid_, (tg_, nd_)))
 calles = []; ids_calles = []
 for i, (tg, nd) in ways.items():
     hw = tg.get("highway")
@@ -190,8 +219,10 @@ for c in range(5):
             for fin in (0, -1):
                 m = pts_all[0] if fin == 0 else pts_all[-1]
                 d0, s0, q, side = proy_lado(m)
-                if d0 > 20 or side != sg or abs(s0 - S_SIM[c]) > 30: continue
                 pts_ = pts_all if fin == 0 else pts_all[::-1]                  # del borde de la carretera hacia afuera
+                lejos = next((p_ for p_ in pts_ if proy_lado(p_)[0] >= STOP_X), None)
+                if lejos is not None: side = proy_lado(lejos)[3]              # el lado lo da un punto ya fuera de la calzada (un enlace puede acabar pasado el eje)
+                if d0 > 20 or side != sg or abs(s0 - S_SIM[c]) > 30: continue
                 Ltot = sum(math.hypot(b_[0] - a_[0], b_[1] - a_[1]) for a_, b_ in zip(pts_, pts_[1:]))
                 if Ltot < 18: continue                                          # enlaces de un par de metros dentro del cruce
                 ow = tg.get("oneway")
@@ -205,9 +236,45 @@ for c in range(5):
             return ok[0] if ok else None
         e_in, e_out = mejor(("entra", "ambos")), mejor(("sale", "ambos"))
         if not e_in and not e_out: continue
+        # si la calle de entrada es un enlace corto que empalma con otra calle (p. ej. V. Carranza oriente -> Lázaro Cárdenas), los autos vienen por esa otra
+        # calle: se guardan las variantes «de la línea de alto, por el enlace y 60 m por la otra calle» (una por cada rama que se aleja de la carretera)
+        def ramas(e_, llegada, largo_max=100):
+            """si la calle `e_` es un enlace corto que empalma con otra calle, devuelve las variantes «de la línea de alto, por el enlace y largo_max m por la otra calle»
+            (una por cada rama permitida). llegada=True: el auto viene por la rama hacia la unión; False: se va por ella desde la unión."""
+            if not e_ or e_[4] >= 60: return None
+            far = e_[3][-1]; J = next((n_ for n_ in ways_por_nodo if math.hypot(W(xy(n_))[0] - far[0], W(xy(n_))[1] - far[1]) < 0.6), None)
+            if not J: return None
+            res = []
+            for wid, (tg2, nd2) in ways_por_nodo[J]:
+                if wid == e_[2] or tg2.get("highway") not in CALLE_LAT + ("service",): continue
+                for k_ in [k for k, n_ in enumerate(nd2) if n_ == J]:
+                    for sentido in (1, -1):
+                        ramaN = nd2[k_:] if sentido == 1 else nd2[:k_ + 1][::-1]
+                        if len(ramaN) < 2: continue
+                        pp = [W(xy(n_)) for n_ in ramaN]
+                        if sum(math.hypot(q1[0] - q0[0], q1[1] - q0[1]) for q0, q1 in zip(pp, pp[1:])) < 15: continue          # ramas cortas (enlaces dentro del cruce)
+                        # giros de más de ~125° (casi una vuelta en U) no son una maniobra real de llegada o salida: se descartan
+                        lx, lz = e_[3][-1][0] - e_[3][-2][0], e_[3][-1][1] - e_[3][-2][1]; bx, bz = pp[1][0] - pp[0][0], pp[1][1] - pp[0][1]
+                        cosg = (lx * bx + lz * bz) / ((math.hypot(lx, lz) * math.hypot(bx, bz)) or 1)
+                        if cosg < math.cos(math.radians(125)): continue
+                        ow = tg2.get("oneway")
+                        # sentido=1: los nodos van de la unión hacia afuera. Llegada: el auto recorre la rama al revés (hacia la unión); salida: en el orden de los nodos
+                        if llegada and (ow == "yes" and sentido == 1 or ow == "-1" and sentido == -1): continue
+                        if not llegada and (ow == "yes" and sentido == -1 or ow == "-1" and sentido == 1): continue
+                        rec = [pp[0]]; L_ = 0
+                        for q0, q1 in zip(pp, pp[1:]):
+                            L_ += math.hypot(q1[0] - q0[0], q1[1] - q0[1]); rec.append(q1)
+                            if L_ >= largo_max: break
+                        res.append(rec)
+            if not res: return None
+            base_ = desde_alto(e_[3], 400) or []
+            return [[[round(q[0], 1), round(q[1], 1)] for q in dp(list(base_) + [list(q) for q in rec_[1:]], 0.8)] for rec_ in res]
+        inv = ramas(e_in, True); outv = ramas(e_out, False)
         ent = {"in": desde_alto(e_in[3]) if e_in else None, "out": desde_alto(e_out[3]) if e_out else None,
                "uno": 1 if (e_in and e_in[1] == "entra") or (e_out and e_out[1] == "sale") else 0,
-               "w": CLASE.get((e_in or e_out)[5], 6.0), "Lin": round(e_in[4]) if e_in else 0}
+               "w": CLASE.get((e_in or e_out)[5], 6.0), "k": (e_in or e_out)[5], "Lin": round(e_in[4]) if e_in else 0}
+        if inv: ent["inv"] = inv
+        if outv: ent["outv"] = outv
         lat["%d%s" % (c, lado)] = ent
 print("calles laterales con trazo real:", {k: (bool(v["in"]), bool(v["out"]), v["uno"], v["Lin"]) for k, v in sorted(lat.items())})
 # ---------------------------------------------------------------- puentes (QRO 200 sobre la carretera)

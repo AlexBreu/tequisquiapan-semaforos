@@ -7,7 +7,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { Lote } from "./geom.js";
 import { GEO } from "./geo.js";
 import { P, centro, normal, giro, distEje } from "./marco.js";
-import { hayRama, cintaLateral } from "./lateral.js";
+import { hayRama, cintaLateral, compartida } from "./lateral.js";
 import { S, C6, BAHIAS, POCKET_LEN, STOP_BACK, LEFT_X, LATERALES, LAT_LEN, BRIDGE_S, rng32 } from "./sim.js";
 
 export const Z = s => -s;                    // marco recto de la simulación: chainage (norte +) -> z
@@ -69,6 +69,7 @@ export function construirMundo() {
   const rnd = rng32(7);
   const R = (a, b) => a + (b - a) * rnd();
   const elige = a => a[Math.floor(rnd() * a.length)];
+  const AUD = [];                      // lo que se dibujó: cada cinta de calle (lateral o de OSM) con sus extremos, para tools/auditar-calles.mjs
   const suelo = new Lote(), via = new Lote(), marcas = new Lote(), edif = new Lote(), verde = new Lote(), tapa = new Lote();
   const SA = -210, SB = 1460;                               // tramo de carretera dibujado (m)
 
@@ -165,41 +166,49 @@ export function construirMundo() {
   const stubs = [];
   // desplaza una polilínea hacia un lado (d>0: a la izquierda del sentido de los puntos) para dibujar banquetas
   const desplaza = (pts, d) => pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)]; const tx = b[0] - a[0], tz = b[1] - a[1], l = Math.hypot(tx, tz) || 1; return [p[0] - tz / l * d, p[1] + tx / l * d]; });
-  const lateral = (c, lado, sOff, semaforo) => {
-    const sg = lado === "E" ? 1 : -1, s = S[c] + sOff, off = sg * 1.75;
+  const lateral = (c, lado, sOff, semaforo, carriles = 1) => {
+    // con dos carriles (conectores del entronque) estos van en s+1,75 y s+5,25: la cinta se centra en ellos (+3,5 m)
+    const sg = lado === "E" ? 1 : -1, s = S[c] + sOff + (carriles === 2 ? sg * 3.5 : 0), off = sg * 1.75;
     const hayIn = hayRama(c, lado, "in"), hayOut = hayRama(c, lado, "out");
     if (!hayIn && !hayOut) {
       // sin calle real en OSM en ese lado: tramo recto y perpendicular de 100 m (como la simulación)
-      const a = P(sg * 10, s), b = P(sg * (10 + LAT_LEN), s);
-      stubs.push([a, b]);
-      via.cinta([a, b], 8.2, 0.065, ADOQ);
-      for (const dz of [5.3, -5.3]) { const a2 = P(sg * 10, s + dz), b2 = P(sg * (10 + LAT_LEN), s + dz); via.cinta([a2, b2], 2.0, 0.1, ACERA); }
+      // se muestrea cada 10 m con el marco curvo (P), igual que los autos: una cuerda recta se separaría de ellos donde la carretera se curva
+      const linea = dz => { const q = []; for (let x = 10; x <= 10 + LAT_LEN + 1e-6; x += 10) q.push(P(sg * x, s + dz)); return q; };
+      const pl = linea(0);
+      for (let k = 1; k < pl.length; k++) stubs.push([pl[k - 1], pl[k], 5.0]);
+      via.cinta(pl, 8.2, 0.065, ADOQ); AUD.push({ k: "lat", id: c + lado + "recta", pts: pl.map(q => [q[0], q[1]]), termina: false, w: 8.2 });
+      for (const dz of [5.3, -5.3]) via.cinta(linea(dz), 2.0, 0.1, ACERA);
       for (let x = 0; x < LAT_LEN; x += 8) quadF(marcas, sg * (16 + x) - 1.5, sg * (16 + x) + 1.5, s - 0.06, s + 0.06, 0.14, 0xe8dfc9);
     } else {
-      // calle(s) reales de OSM torcidas: una cinta de un carril por la que entra y otra por la que sale (si la calle es de un solo sentido, solo la que existe)
-      const cintas = [];
-      for (const tipo of ["in", "out"]) {
-        if (!(tipo === "in" ? hayIn : hayOut)) continue;
-        const z = -(s + (tipo === "in" ? off : -off)), pts = cintaLateral(c, lado, tipo, z, 100);
-        if (!pts) continue;
-        cintas.push({ tipo, pts });
-        via.cinta(pts, 3.6, 0.065, ADOQ);
-        for (let k = 1; k < pts.length - (pts.termina ? 5 : 0); k++) stubs.push([pts[k - 1], pts[k]]);      // si acaba en otra calle (p. ej. Lázaro Cárdenas), no se tapa esa calle
-      }
-      // banquetas por los lados exteriores
-      for (const cn of cintas) {
-        const otra = cintas.find(x => x !== cn), p0 = cn.pts[0], q0 = otra ? otra.pts[0] : null;
-        const n = desplaza(cn.pts, 1)[0], izq = (n[0] - p0[0]) * (p0[0] - (q0 ? q0[0] : p0[0] - 1)) + (n[1] - p0[1]) * (p0[1] - (q0 ? q0[1] : p0[1])) > 0;
-        for (const lado2 of (otra ? [izq ? 1 : -1] : [1, -1])) via.cinta(desplaza(cn.pts, lado2 * 2.6), 1.5, 0.1, ACERA);
+      // calle(s) reales de OSM torcidas (cintaLateral): una sola calle si es de doble sentido, o una por cada vía de un solo sentido. Más allá de LARGO_CINTA m
+      // (o donde empalma con otra calle) sigue la calle normal de OSM, que coincide exactamente con este trazo.
+      const cuerpoL = k => k === "residential" || k === "living_street" || k === "pedestrian" || k === "unclassified" ? ADOQ : CALLE;      // mismo color que la calle de OSM que sigue
+      const aceras = (pts, w, lados = [1, -1]) => { for (const sgn of lados) via.cinta(desplaza(pts, sgn * (w / 2 + 0.6)), 1.2, 0.07, ACERA); };
+      // la cinta reemplaza a la calle de OSM en todo su largo salvo los últimos 6 m, donde ya reaparece la calle de OSM (misma traza y ancho: sin doble dibujo)
+      const unir = (pts, w) => { for (let k = 1; k < pts.length - 2; k++) stubs.push([pts[k - 1], pts[k], w / 2 + 1.6]); };
+      // lado exterior de una cinta respecto a otra (la banqueta interior caería dentro del pavimento de la vecina)
+      const exterior = (a, b) => { const i = Math.floor(a.length / 2), p = a[i], q = a[Math.min(a.length - 1, i + 1)], t = [q[0] - p[0], q[1] - p[1]], n = [-t[1], t[0]], m = b[Math.min(i, b.length - 1)], v = [m[0] - p[0], m[1] - p[1]]; return n[0] * v[0] + n[1] * v[1] > 0 ? [-1] : [1]; };
+      if (hayIn && hayOut && compartida(c, lado)) {
+        const pi = cintaLateral(c, lado, "in", -(s + off)), po = cintaLateral(c, lado, "out", -(s - off));
+        const cen = pi.map((q, k) => [(q[0] + po[k][0]) / 2, (q[1] + po[k][1]) / 2]); cen.termina = pi.termina; cen.w = pi.w;
+        via.cinta(cen, Math.max(cen.w, 6), 0.065, cuerpoL(pi.k)); aceras(cen, Math.max(cen.w, 6)); unir(cen, Math.max(cen.w, 6));
+        AUD.push({ k: "lat", id: c + lado + "ambos", pts: cen.map(q => [q[0], q[1]]), termina: !!cen.termina, w: Math.max(cen.w, 6) });
+      } else {
+        const par = {}; for (const tipo of ["in", "out"]) if (tipo === "in" ? hayIn : hayOut) par[tipo] = cintaLateral(c, lado, tipo, -(s + (tipo === "in" ? off : -off)));
+        for (const tipo of ["in", "out"]) {
+          const pts = par[tipo]; if (!pts) continue;
+          via.cinta(pts, pts.w, 0.065, cuerpoL(pts.k)); aceras(pts, pts.w, par.in && par.out ? exterior(pts, par[tipo === "in" ? "out" : "in"]) : [1, -1]); unir(pts, pts.w);
+          AUD.push({ k: "lat", id: c + lado + tipo, pts: pts.map(q => [q[0], q[1]]), termina: !!pts.termina, w: pts.w });
+        }
       }
     }
     if (semaforo && hayIn) for (let k = -1; k <= 1; k++) quadF(marcas, sg * 14.5, sg * 15.1, s + off + k * 1.1 - 0.27, s + off + k * 1.1 + 0.27, 0.15, 0xf5f3ea);
     else if (semaforo) for (let k = -3; k <= 3; k++) quadF(marcas, sg * 14.5, sg * 15.1, s + k * 1.1 - 0.27, s + k * 1.1 + 0.27, 0.15, 0xf5f3ea);
   };
-  for (const l of LATERALES) lateral(l.c, l.lado, l.sOff, true);
+  for (const l of LATERALES) lateral(l.c, l.lado, l.sOff, true, l.carriles);
   // el cruce 1 (Niños Héroes) es un entronque en T: la calle llega solo por el oriente y del lado poniente no sigue (hay una plaza)
-  for (const [c, sg] of [[2, -1], [3, -1], [4, -1], [1, 1]]) lateral(c, sg > 0 ? "E" : "W", 0, false);
-  const cercaStub = (X, Zz) => { for (const [a, b] of stubs) { const dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz, t = Math.max(0, Math.min(1, ((X - a[0]) * dx + (Z0(Zz) - a[1]) * dz) / L2)); if (Math.hypot(X - a[0] - t * dx, Zz - a[1] - t * dz) < 7) return true; } return false; };
+  for (const [c, sg] of [[2, -1], [3, -1], [4, -1]]) lateral(c, sg > 0 ? "E" : "W", 0, false);
+  const cercaStub = (X, Zz) => { for (const [a, b, rr] of stubs) { const dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz, t = Math.max(0, Math.min(1, ((X - a[0]) * dx + (Z0(Zz) - a[1]) * dz) / L2)); if (Math.hypot(X - a[0] - t * dx, Zz - a[1] - t * dz) < rr) return true; } return false; };
   function Z0(v) { return v; }
   // reserva: carretera + banquetas + áreas verdes junto a ella, y los tramos laterales
   for (let s = SA; s < SB; s += 3) for (let x = -23; x <= 23; x += 2) { const p = P(x, s); ocup.add(ck(p[0], p[1])); }
@@ -213,17 +222,18 @@ export function construirMundo() {
     // remuestrea cada 5 m
     const pts = [];
     for (let i = 0; i < c.p.length - 1; i++) {
-      const a = c.p[i], b = c.p[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / 5));
+      const a = c.p[i], b = c.p[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), cerca = Math.min(distEje(a[0], a[1])[0], distEje(b[0], b[1])[0], distEje((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)[0]) < 130, n = Math.max(1, Math.ceil(L / (cerca ? 1 : 5)));      // fino (1 m) cerca de la carretera: las calles llegan hasta el borde sin huecos
       for (let k = 0; k < n; k++) pts.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]);
     }
     pts.push(c.p[c.p.length - 1]);
     // las vías `service` son accesos de autos a gasolineras, plazas y estacionamientos: asfalto, sin casas a los lados
     const cuerpo = c.k === "residential" || c.k === "living_street" || c.k === "pedestrian" || c.k === "unclassified" ? ADOQ : c.k === "track" ? 0xb9a57e : CALLE;
-    let run = [];
-    const vaciar = () => { if (run.length >= 2) { via.cinta(run, c.w, 0.065, cuerpo); if (c.k === "residential" || c.k === "tertiary" || c.k === "unclassified") { const izq = [], der = []; for (let i = 0; i < run.length; i++) { const a = run[Math.max(0, i - 1)], b = run[Math.min(run.length - 1, i + 1)]; let dx = b[0] - a[0], dz = b[1] - a[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; const o = c.w / 2 + 0.6; izq.push([run[i][0] + dz * o, run[i][1] - dx * o]); der.push([run[i][0] - dz * o, run[i][1] + dx * o]); } via.cinta(izq, 1.2, 0.07, ACERA); via.cinta(der, 1.2, 0.07, ACERA); } } run = []; };
+    let run = [], iniRun = 0, ip = 0;
+    const vaciar = () => { if (run.length >= 2) { via.cinta(run, c.w, 0.065, cuerpo); AUD.push({ k: "osm", id: GEO.calles.indexOf(c), kind: c.k, w: c.w, pts: run.map(q => [q[0], q[1]]), realIni: iniRun === 0, realFin: ip >= pts.length }); if (c.k === "residential" || c.k === "tertiary" || c.k === "unclassified") { const izq = [], der = []; for (let i = 0; i < run.length; i++) { const a = run[Math.max(0, i - 1)], b = run[Math.min(run.length - 1, i + 1)]; let dx = b[0] - a[0], dz = b[1] - a[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; const o = c.w / 2 + 0.6; izq.push([run[i][0] + dz * o, run[i][1] - dx * o]); der.push([run[i][0] - dz * o, run[i][1] + dx * o]); } via.cinta(izq, 1.2, 0.07, ACERA); via.cinta(der, 1.2, 0.07, ACERA); } } run = []; };
     for (const p of pts) {
       const near = distEje(p[0], p[1])[0] < 12.8 || cercaStub(p[0], p[1]);   // las calles llegan hasta el borde de la calzada dibujada (medio ancho ~12 m)
-      if (near) vaciar(); else run.push(p);
+      if (near) { vaciar(); iniRun = ip + 1; } else run.push(p);
+      ip++;
       if (!near && c.k !== "primary_link" && c.k !== "tertiary_link" && c.k !== "track" && c.k !== "service") calleSamples.push({ p, w: c.w });
     }
     vaciar();
@@ -460,6 +470,7 @@ export function construirMundo() {
   const mat = matEstatico();
   const dos = matEstatico(); dos.side = THREE.DoubleSide;
   raiz.add(suelo.malla(mat, false), via.malla(mat, false), tapa.malla(mat, false), marcas.malla(matMarca(), false, false), edif.malla(mat), verde.malla(mat), puen.malla(dos));
+  raiz.userData.auditoria = AUD;
   raiz.userData.stats = { casas: nCasas, tris: [suelo, via, marcas, edif, verde, puen].reduce((a, l) => a + l.tris, 0) };
   return raiz;
 }

@@ -291,7 +291,7 @@ export class SimView {
     const c = this.sim.tray;
     if (!c || !c.lane) return null;
     const [x0, z0, rot0] = this.sim.pose(c.lane, c.u, c);
-    const [X, Z, rot] = poseLateral(c.lane, x0, z0) || aMundo(x0 + (c.xoff || 0), z0, rot0);
+    const [X, Z, rot] = poseLateral(c.lane, x0, z0, c) || aMundo(x0 + (c.xoff || 0), z0, rot0);
     return { X, Z, rot };
   }
   // ------------------------------------------------------------------ cuadro a cuadro
@@ -308,7 +308,7 @@ export class SimView {
         if (L.tipo === "main" && L.k === 0) for (const a of ambs) if (a.dir === L.dir && a.u < c.u + 8 && c.u - a.u < 90) tgt = 1.35;
         c.sh = (c.sh || 0) + (tgt - (c.sh || 0)) * Math.min(1, dtReal * 3);
         if (c.sh > 0.01) x += (L.dir === 0 ? 1 : -1) * c.sh;
-        const wl = poseLateral(L, x, z), [Xw, Zw, rot] = wl || aMundo(x, z, rot0);      // las calles laterales se tuercen al trazo real de OSM
+        const wl = poseLateral(L, x, z, c), [Xw, Zw, rot] = wl || aMundo(x, z, rot0);      // las calles laterales se tuercen al trazo real de OSM
         tmp.position.set(Xw, 0.14, Zw); tmp.rotation.set(0, rot, 0); tmp.updateMatrix();
         if (c.len > 6) {
           if (nb < 120) { this.buses.setMatrixAt(nb, tmp.matrix); this.lucesB.setMatrixAt(nb, tmp.matrix); this.buses.setColorAt(nb, this.cols[(c.col + 3) % 8]); nb++; }

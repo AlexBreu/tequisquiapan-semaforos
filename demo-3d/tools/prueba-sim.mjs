@@ -108,7 +108,7 @@ for (const esc of ["semana", "finde"]) {
 {
   let maxSalto = 0, minSalto = 1e9;
   for (let s2 = -290; s2 < 1540; s2 += 4) { const a = centro(s2), b = centro(s2 + 4), d = Math.hypot(b[0] - a[0], b[1] - a[1]); maxSalto = Math.max(maxSalto, d); minSalto = Math.min(minSalto, d); }
-  ok(maxSalto < 5.2 && minSalto > 3.2, `línea central continua (el mapa remapea el chainage del estudio hasta ±8 %) (pasos de ${minSalto.toFixed(2)} a ${maxSalto.toFixed(2)} m)`);
+  ok(maxSalto < 5.2 && minSalto > 3.2, `línea central continua (el mapa coincide con el chainage del estudio a menos de 3 m) (pasos de ${minSalto.toFixed(2)} a ${maxSalto.toFixed(2)} m)`);
   const dist = (a, b) => Math.hypot(...[0, 1].map(k => centro(a)[k] - centro(b)[k]));
   ok(Math.abs(dist(0, 322) - 322) < 25 && Math.abs(dist(659, 883) - 224) < 6, "distancias en línea recta entre cruces cercanas a las del estudio");
   const q = P(7, 400), r = distEje(q[0], q[1]);

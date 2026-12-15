@@ -5,7 +5,7 @@
 // controladores, botón peatonal, preempción, el puente) es ilustración de cómo funcionaría el equipo.
 // No es una microsimulación calibrada ni sustituye una medición en campo.
 import { PLANES } from "./plans.js";
-import { hayRama, largoEntrada } from "./lateral.js";
+import { hayRama, largoEntrada, nVariantes } from "./lateral.js";
 
 export const S = [0, 322, 439, 659, 883, 1233];            // distancia de cada cruce al cruce 1, m (OSM)
 export const NOMBRES = ["Niños Héroes", "V. Carranza", "Juárez Pte.", "Lucio Blanco", "Á. Obregón", "Entronque QRO 200"];
@@ -47,7 +47,7 @@ export const LATERALES = [
   // mov = giros que se permiten desde esa calle, con su proporción (N = hacia el norte, S = hacia el sur); sin mov los autos siguen derecho y cruzan.
   // fr = fracción del flujo lateral del escenario que aporta esa calle.
   { c: 0, lado: "E", carriles: 1, fase: 0, sOff: 0, mov: [["N", 1]] },                          // entronque en T: Niños Héroes no sigue al poniente; todos giran a la derecha hacia el norte
-  { c: 1, lado: "W", carriles: 1, fase: 0, sOff: 0, mov: [["N", 0.5], ["S", 0.5]] },           // V. Carranza poniente: calle de UN SOLO sentido y un carril; gira al norte (izquierda) o al sur (derecha). Proporción: SUPUESTO
+  { c: 1, lado: "W", carriles: 1, fase: 0, sOff: 0, mov: [["N", 0.5], ["S", 0.5]] },           // V. Carranza poniente: UNA calle de doble sentido (por testimonio de Alex; OSM la trae como dos vías de un solo sentido), un carril de entrada; gira al norte (izquierda) o al sur (derecha). Proporción: SUPUESTO
   { c: 1, lado: "E", carriles: 1, fase: 0, sOff: 0, mov: [["N", 1]], fr: 0.5 },                // V. Carranza oriente: solo se incorpora hacia el norte (no hay giro hacia el sur). Flujo: SUPUESTO
   { c: 2, lado: "E", carriles: 1, fase: 0, sOff: 0 },
   { c: 3, lado: "E", carriles: 1, fase: 0, sOff: 0 },
@@ -292,7 +292,6 @@ export class Sim {
     this.seqDir = [0, 0]; this.trayObj = null; this.tray = null;              // modo «tu trayecto»: el auto número N de un sentido se sigue de punta a punta
     this.rngV = rng32(this.opts.semilla + 7);
     this.rngL = LATERALES.map((_, i) => rng32(this.opts.semilla + 100 + i));
-    this.rngM = LATERALES.map((_, i) => rng32(this.opts.semilla + 300 + i));       // giro de cada auto lateral (aparte: la referencia y la propuesta reciben los mismos giros)
     this.rngP = rng32(this.opts.semilla + 500);
     this.offsets = this.calcOffsets(this.planKey);
     this.lanes = []; this.armarCarriles();
@@ -301,6 +300,7 @@ export class Sim {
     this.nextArr = [[0, 0], [0, 0]];
     this.pend = [[], []];
     this.latNext = LATERALES.map(() => 0);
+    this.latSeq = LATERALES.map(() => 0); this.latPend = LATERALES.map(() => []);      // llegadas laterales: número de llegada y cola de las que no caben todavía
     for (let d = 0; d < 2; d++) this.nextArr[d] = this.expo(d, this.qDir(d));
     this.latNext = LATERALES.map((l, i) => this.expo(i + 2, this.qLat(i)));
     this.ambs = []; this.peds = []; this.pedNext = [0, 0, 0, 0, 0, 0];
@@ -353,8 +353,10 @@ export class Sim {
   qDir(d) { return d === 0 ? this.esc.qNB : this.esc.qSB; }
   qLat(i) { const l = LATERALES[i]; return (l.c === 5 ? this.esc.qLat6 : this.esc.qLat) * (l.fr ?? 1); }
   // dónde aparecen los autos de una calle lateral: a lo más 90 m de la línea de alto, o el largo de la calle real si es más corta
-  iniLateral(l) { const u0 = LAT_LEN - LAT_STOP_X; return hayRama(l.c, l.lado, "in") ? u0 - Math.min(u0, Math.max(25, largoEntrada(l.c, l.lado))) : 0; }
-  pickMov(i, l) { const r = this.rngM[i](); if (!l.mov) return null; let a = 0; for (const [m, p] of l.mov) { a += p; if (r < a) return m; } return l.mov[l.mov.length - 1][0]; }
+  iniLateral(l, via) { const u0 = LAT_LEN - LAT_STOP_X; return hayRama(l.c, l.lado, "in") ? u0 - Math.min(u0, Math.max(25, largoEntrada(l.c, l.lado, via))) : 0; }
+  // mitad y mitad entre las ramas de llegada (SUPUESTO: no hay aforo de cuántos vienen de cada lado)
+  pickVia(l, r) { const n = nVariantes(l.c, l.lado); return n ? Math.min(n - 1, Math.floor(r * n)) : null; }
+  pickMov(l, r) { if (!l.mov) return null; let a = 0; for (const [m, p] of l.mov) { a += p; if (r < a) return m; } return l.mov[l.mov.length - 1][0]; }
   armarCarriles() {
     // carriles principales: dir 0 = norte (NB), 1 = sur (SB); lane 0 = interior, 1 = exterior
     this.main = [[], []];
@@ -482,14 +484,20 @@ export class Sim {
       }
     }
     LATERALES.forEach((l, i) => {
+      // llegadas: el largo, color, velocidad, carril, giro y rama salen del NÚMERO de llegada (no de un generador compartido), así el auto N de cada calle
+      // es el mismo en la referencia y en la propuesta. Si no cabe, espera en una cola (hasta 40) en vez de perderse.
       while (this.t >= this.latNext[i]) {
-        const L = this.lat[i][Math.floor(this.rngL[i]() * this.lat[i].length)], mv = this.pickMov(i, l), ini = this.iniLateral(l);
-        const lead = L.cars[L.cars.length - 1];
-        if (!lead || lead.u - lead.len > ini + 9) {
-          const veh = this.nuevoVehiculo("car"); veh.u = ini; veh.u0 = ini; veh.mov = mv; veh.v = 6; veh.v0 = 9.5 * (0.9 + 0.2 * this.rngV()); veh.lane = L; veh.lat = true; veh.t0 = this.t;
-          L.cars.push(veh);
-        }
+        const seq = this.latSeq[i]++, rr = rng32((((this.opts.semilla | 0) + 1) * 2654435761 + (i + 11) * 40503 + seq * 2246822519) >>> 0);
+        const a = { L: this.lat[i][Math.floor(rr() * this.lat[i].length)], mov: this.pickMov(l, rr()), r: rr(), len: rr() < 0.05 ? 9.0 : 4.5, col: Math.floor(rr() * 7), v0: 9.5 * (0.9 + 0.2 * rr()), t: this.t, r2: rr() };
+        a.via = this.pickVia(l, a.r);
+        if (this.latPend[i].length < 40) this.latPend[i].push(a);
         this.latNext[i] = this.expo(i + 2, this.qLat(i));
+      }
+      while (this.latPend[i].length) {
+        const a = this.latPend[i][0], L = a.L, ini = this.iniLateral(l, a.via), lead = L.cars[L.cars.length - 1];
+        if (lead && lead.u - lead.len <= ini + 9) break;
+        this.latPend[i].shift();
+        L.cars.push({ id: this.id++, u: ini, u0: ini, v: 6, len: a.len, v0: a.v0, col: a.col, tipo: "car", t0: a.t, paradas: 0, parado: false, desv: 0, mov: a.mov, via: a.via, r2: a.r2, lane: L, lat: true });
       }
     });
   }
