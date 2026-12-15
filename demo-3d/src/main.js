@@ -170,7 +170,7 @@ function fijar(o = {}) {
   const pu = o.puente === undefined ? true : o.puente; if (simPro.opts.puente !== pu) conmutar("puente", pu);
 }
 const BOTON_Z = Z(S[1] - 6) + 1.9;
-const PASOS = [
+const PASOS_TODOS = [
   { t: "Bienvenido a Tequisquiapan", v: "todo", o: {},
     d: "Esta maqueta muestra una propuesta ciudadana para los 6 semáforos de la carretera de acceso norte (MEX-120). La curva, las calles y el paso superior vienen de OpenStreetMap. Las casas y los comercios se generan sobre esa trama: no son los reales. Dura unos 6 minutos; puedes saltarla cuando quieras." },
   { t: "El tramo: 6 semáforos en 1,2 km", v: "todo", o: {},
@@ -214,6 +214,10 @@ const PASOS = [
   { t: "Ahora te toca a ti", v: "general", o: { puente: false }, final: true,
     d: "Prueba el botón peatonal, manda una ambulancia al norte o al sur, cambia la demanda o compara antes y después. Todo vive en el panel. Los números del estudio y los supuestos están en el estudio completo." },
 ];
+// en celular se omiten los pasos que no caben bien en pantalla vertical (a petición de Alex) y dos conservan el encuadre sin desplazar
+const OMITIR_MOVIL = ["El puente de hoy", "Sin puente, con fase peatonal", "El botón peatonal", "Cruzar en dos etapas", "El entronque con la QRO 200", "Antes y después"];
+for (const p of PASOS_TODOS) if (["La curva del primer cruce", "Piden la flecha con un lazo"].includes(p.t)) p.sinDespl = true;
+const PASOS = PASOS_TODOS.filter(p => !(movil && OMITIR_MOVIL.includes(p.t)));
 function syncIng() { tog("t-ing", est.ing); document.body.classList.toggle("ing", est.ing); }
 const durPaso = p => p.dur || Math.max(10, Math.min(22, p.d.length / 16 + 3));
 function tourIr(n) {
@@ -433,7 +437,7 @@ function cuadro(ahora) {
     renderer.setScissorTest(false);
   } else {
     renderer.setViewport(0, 0, w, h); cam.aspect = w / h;
-    if (vert && vis < h - 2) cam.setViewOffset(w, h, 0, (h - vis) / 2, w, h); else cam.clearViewOffset();   // el objetivo queda centrado en la zona libre
+    if (vert && vis < h - 2 && !(est.tour && PASOS[est.tour.n].sinDespl)) cam.setViewOffset(w, h, 0, (h - vis) / 2, w, h); else cam.clearViewOffset();   // el objetivo queda centrado en la zona libre
     cam.updateProjectionMatrix();
     renderer.render(est.vista === "ref" ? A.e : B.e, cam);
   }
