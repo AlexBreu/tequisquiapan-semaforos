@@ -181,7 +181,7 @@ export function construirMundo() {
 
   // ---- calles reales de OSM
   const clases = { residential: 1, service: 1, tertiary: 1, unclassified: 1, living_street: 1, secondary: 1, pedestrian: 1, track: 1, tertiary_link: 1, primary_link: 1 };
-  const calleSamples = [];
+  const calleSamples = []; const callesOc = new Set();      // celdas donde llega una calle (los árboles de borde no se plantan ahí)
   for (const c of GEO.calles) {
     if (!clases[c.k]) continue;
     // remuestrea cada 5 m
@@ -194,14 +194,14 @@ export function construirMundo() {
     // las vías `service` son accesos de autos a gasolineras, plazas y estacionamientos: asfalto, sin casas a los lados
     const cuerpo = c.k === "residential" || c.k === "living_street" || c.k === "pedestrian" || c.k === "unclassified" ? ADOQ : c.k === "track" ? 0xb9a57e : CALLE;
     let run = [];
-    const vaciar = () => { if (run.length >= 2) { via.cinta(run, c.w, 0.05, cuerpo); if (c.k === "residential" || c.k === "tertiary" || c.k === "unclassified") { const izq = [], der = []; for (let i = 0; i < run.length; i++) { const a = run[Math.max(0, i - 1)], b = run[Math.min(run.length - 1, i + 1)]; let dx = b[0] - a[0], dz = b[1] - a[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; const o = c.w / 2 + 0.6; izq.push([run[i][0] + dz * o, run[i][1] - dx * o]); der.push([run[i][0] - dz * o, run[i][1] + dx * o]); } via.cinta(izq, 1.2, 0.07, ACERA); via.cinta(der, 1.2, 0.07, ACERA); } } run = []; };
+    const vaciar = () => { if (run.length >= 2) { via.cinta(run, c.w, 0.065, cuerpo); if (c.k === "residential" || c.k === "tertiary" || c.k === "unclassified") { const izq = [], der = []; for (let i = 0; i < run.length; i++) { const a = run[Math.max(0, i - 1)], b = run[Math.min(run.length - 1, i + 1)]; let dx = b[0] - a[0], dz = b[1] - a[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; const o = c.w / 2 + 0.6; izq.push([run[i][0] + dz * o, run[i][1] - dx * o]); der.push([run[i][0] - dz * o, run[i][1] + dx * o]); } via.cinta(izq, 1.2, 0.07, ACERA); via.cinta(der, 1.2, 0.07, ACERA); } } run = []; };
     for (const p of pts) {
       const near = distEje(p[0], p[1])[0] < 12.8 || cercaStub(p[0], p[1]);   // las calles llegan hasta el borde de la calzada dibujada (medio ancho ~12 m)
       if (near) vaciar(); else run.push(p);
       if (!near && c.k !== "primary_link" && c.k !== "tertiary_link" && c.k !== "track" && c.k !== "service") calleSamples.push({ p, w: c.w });
     }
     vaciar();
-    if (c.k !== "tertiary_link" && c.k !== "primary_link") for (const p of pts) marca(p[0], p[1], c.w / 2 + 1.0);
+    if (c.k !== "tertiary_link" && c.k !== "primary_link") for (const p of pts) { marca(p[0], p[1], c.w / 2 + 1.0); for (let a = -6; a <= 6; a += 2) for (let b = -6; b <= 6; b += 2) if (a * a + b * b <= 36) callesOc.add(ck(p[0] + a, p[1] + b)); }
   }
   for (const a of GEO.agua) { suelo.cinta(a.p, a.k === "canal" ? 4 : 3, -0.02, 0x5a8fb5); for (const p of a.p) marca(p[0], p[1], 5); }
 
@@ -389,7 +389,7 @@ export function construirMundo() {
     let ok = true; for (const c of S) if (Math.abs(s - c) < 16) ok = false;
     if (!ok) continue;
     if (!hayBahia(0, s) && !hayBahia(1, s)) { const p = P(0, s); arbol(p[0], p[1], 0.75); }
-    for (const sg of [1, -1]) if (rnd() < 0.8) { const p = P(sg * 14.8, s + R(-3, 3)); if (!cercaStub(p[0], p[1])) arbol(p[0], p[1], R(0.9, 1.2)); }
+    for (const sg of [1, -1]) if (rnd() < 0.8) { const p = P(sg * 14.8, s + R(-3, 3)); if (!cercaStub(p[0], p[1]) && !callesOc.has(ck(p[0], p[1]))) arbol(p[0], p[1], R(0.9, 1.2)); }
   }
   for (let k = 0; k < 900; k++) {
     const a = R(0, Math.PI * 2), r = R(30, 900), X = cz[0] + Math.cos(a) * r * 0.9, Zz = cz[1] + Math.sin(a) * r * 1.5;

@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { Acumulador, Z } from "./world.js";
 import { S, DOM0, DOM1, C6, LATERALES, LAT_LEN, LAT_STOP_X, LANE_X, STOP_BACK, BAHIAS, LEFT_X } from "./sim.js";
 import { aMundo, aMundo3, P, giro } from "./marco.js";
+import { rutasRelleno, poseRelleno } from "./relleno.js";
 
 const SC = [S[0], S[1], S[2], S[3], S[4], 1233];             // centro de cada cruce (m)
 
@@ -317,6 +318,13 @@ export class SimView {
           }
         }
       }
+    }
+    // autos de relleno por las calles laterales y los accesos (decoración, no simulados)
+    for (const r of rutasRelleno()) {
+      if (na >= 1000) break;
+      const [Xr, Zr, rotr, esc] = poseRelleno(r, t);
+      tmp.position.set(Xr, 0.14, Zr); tmp.rotation.set(0, rotr, 0); tmp.scale.set(esc, esc, esc); tmp.updateMatrix(); tmp.scale.set(1, 1, 1);
+      this.autos.setMatrixAt(na, tmp.matrix); this.luces.setMatrixAt(na, tmp.matrix); this.autos.setColorAt(na, this.cols[r.col]); na++;
     }
     this.autos.count = this.luces.count = na; this.buses.count = this.lucesB.count = nb; this.freno.count = nf;
     const pt = this.poseTray();
