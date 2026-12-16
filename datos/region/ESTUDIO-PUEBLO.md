@@ -47,7 +47,7 @@ Recorte de 3,6 km alrededor del centro: 1 932 tramos y 356 km de vías (todas la
 | lanes (carriles) | 162 | 15,5 % |
 | maxspeed (velocidad máxima) | 154 | 15,0 % |
 | surface (superficie) | 103 | 11,6 % |
-| oneway (un sentido) | 212 | 13,8 % |
+| oneway (la clave; 209 tramos dicen `yes` y 3 `no`) | 212 | 13,8 % |
 | sidewalk (banqueta, clave exacta) | 0 | 0,0 % |
 | sidewalk:* o cycleway:* (variantes) | 2 (0,6 km) | 0,17 % |
 | cycleway (clave exacta) / highway=cycleway | 0 / 0 | 0 % |
@@ -68,16 +68,18 @@ Cobertura de ancho y velocidad por clase de vía (% de la longitud de la clase):
 | footway | 1,4 | 0 % | 0 % |
 | pedestrian | 1,1 | 15 % | 15 % |
 
+**Los anchos que hay parecen valores por defecto:** de 125 vías con `width` en el recorte, 90 valen exactamente 10 m y 21 exactamente 6 m, lo que apunta a valores puestos por costumbre y no a mediciones.
+
 **Consecuencia:** las calles locales casi no traen ancho. Sin ancho no se puede decir dónde cabe una ciclovía confinada, una banqueta más ancha o un carril de estacionamiento que quitar. Los corredores propuestos se eligen por **continuidad y destinos** y quedan marcados **«requiere levantamiento de anchos»**. En OSM hay 42 tramos peatonales mapeados (2,5 km), y solo 2 pasos peatonales y 15 semáforos como nodos.
 
 ## 5. Estructura de la red (MEDIDO)
 
-- Red para autos (primaria a residencial, sin servicio ni caminos) dentro de 3,2 km: 306 km, 4 119 tramos entre intersecciones.
+- Red para autos (primaria a residencial, sin servicio ni caminos) dentro de 3,2 km: 306 km. El grafo completo del recuadro tiene 4 119 aristas (tramos entre intersecciones); dentro de ese radio hay 3 795. Aquí «tramo» es un trozo de vía OSM y «arista» un trozo entre dos intersecciones.
 - **Conectividad:** 100 % forma una sola red; islas desconectadas dentro del análisis: 0.
-- **Callejones sin salida:** 382 extremos de calle local que no conectan con otra calle para autos en OSM (largo medio del último tramo: 66 m). No cuenta caminos, andadores ni accesos de servicio. De ellos, 26 quedan a menos de 12 m de otra calle sin tocarla (probable hueco de mapeo); el resto pueden ser cierres reales. La conectividad se calcula por coordenadas compartidas, así que una calle que cruza a otra sin nodo común no se toma por conectada.
-- **Sentidos únicos:** 34,1 km con `oneway=yes` (sin contar las vías primarias ni los enlaces; recortado por segmento). 10 tramos (1,3 km) no tienen otra calle de sentido contrario a menos de 130 m: par roto o mapeo incompleto, a revisar en campo. **No se propone invertir ninguna calle**: harían falta aforos.
+- **Callejones sin salida:** 382 extremos de calle local que no conectan con otra calle para autos en OSM (largo medio del último tramo: 66 m). No cuenta caminos, andadores ni accesos de servicio. De ellos, 26 quedan a menos de 12 m de otra calle sin tocarla (**SEÑAL**: umbral mío; probable hueco de mapeo); el resto pueden ser cierres reales. La conectividad se calcula por coordenadas compartidas, así que una calle que cruza a otra sin nodo común no se toma por conectada.
+- **Sentidos únicos:** 34,1 km con `oneway=yes` (sin contar las vías primarias ni los enlaces; recortado por segmento). 10 tramos (1,3 km) no tienen otra calle de sentido contrario a menos de 130 m (**SEÑAL**: umbral mío, no medición): par roto o mapeo incompleto, a revisar en campo. **No se propone invertir ninguna calle**: harían falta aforos.
 - **Carretera:** la MEX 120 pasa a 701 m del centro. Dentro del recorte tiene unos 6,6 km de eje (13,2 km sumando sus dos calzadas) y 43 cruces con calles (residenciales, sin clasificar, terciarias y secundarias; **sin contar accesos de servicio**; las dos calzadas de un mismo cruce se cuentan una vez). La QRO 200 suma 9,1 km.
-- **Destinos en OSM** (44): 15 hotel, 2 plaza, 8 parque, 1 comercio, 1 atractivo, 2 terminal, 1 salud, 3 mercado, 8 escuela, 3 deporte. La lista es incompleta.
+- **Destinos en OSM** (39): 13 hotel, 1 comercio, 3 deporte, 8 escuela, 1 atractivo, 2 mercado, 7 parque, 1 plaza, 2 terminal, 1 salud. La lista es incompleta.
 
 ## 6. Señal: centralidad de la red (SEÑAL, no aforo)
 
@@ -87,29 +89,28 @@ Se calculó cuántos de los caminos más cortos entre puntos de la red pasan por
 
 ### 7.1 Ciclovías candidatas
 - **Método:** caminos más cortos entre escuelas, salud, mercados, terminal, plaza, parques, hoteles y deportivos, con costo 1 en calles locales, 1,9 en terciarias y 6–8 en vías secundarias y primarias (se evitan, pero se pueden cruzar), y penalización a caminos de tierra. Cada destino se une al centro y a sus 2 vecinos más cercanos por la red.
-- **Resultado:** 29,2 km candidatos, de los cuales 2,5 km sirven a 4 o más trayectos (troncales). 4,5 km van por vía terciaria o mayor (requieren separación física o ruta alterna), y de ellos 0,6 km por vías secundarias o primarias, a las que el trazo solo recurre para cruzar.
+- **Resultado:** 29,4 km candidatos, de los cuales 2,5 km tienen peso ≥ 4 (troncales; cada destino aporta 1 al trayecto hacia el centro y 0,5 a cada uno de sus 2 vecinos). 4,5 km van por vía terciaria o mayor, donde habría que definir el tratamiento; 0,6 km van por vías secundarias o primarias, y 0,6 km van sobre la MEX 120, incluido un tramo continuo de unos 410 m.
 - **Límite principal:** solo el 22 % del trazo tiene ancho en OSM. **Requiere levantamiento de anchos** y de pendientes antes de hablar de tipo de ciclovía (carril confinado, ciclocalle, vía compartida).
 
 ### 7.2 Banquetas y cruces
-- **Criterio:** prioridad a las calles a ≤220 m de escuelas, salud, mercados, terminal y plaza, más toda vía terciaria o mayor: 55,6 km.
-- **Cruces a revisar:** 61 cruces de esas calles con vías mayores; 51 sin paso peatonal ni semáforo mapeado (a menos de 25 m) en OSM.
+- **Criterio:** prioridad a las calles a ≤220 m de escuelas, salud, mercados, terminal y plaza, más toda vía terciaria o mayor: 55,5 km. De ellos, 12,7 km son MEX 120 y otras primarias (sumando las dos calzadas), 8,0 km secundarias, 15,8 km terciarias y solo 19,0 km son calles locales a ≤220 m de destinos sensibles.
+- **Cruces a revisar:** 45 nodos de cruce entre calles de las capas de banquetas y de ciclovías y vías terciarias o mayores, agrupados a 30 m para que las dos calzadas de la MEX 120 cuenten una vez (60 sin agrupar); 41 sin paso peatonal ni semáforo mapeado (a menos de 25 m) en OSM.
 - **Límite:** al no existir etiquetas de banqueta, **el déficit real no se puede medir** con estos datos; esta capa solo prioriza dónde levantarlo. Que un cruce no aparezca como «paso peatonal» en OSM no prueba que no exista.
 
 ### 7.3 Calmado de tránsito
-- **Criterio:** calles locales a ≤150 m de escuelas, salud y mercados, o a ≤350 m de la plaza: 12,7 km. Los radios son criterio mío, no norma.
-- **La ley ya fija las velocidades.** LGMSV art. 49-III (texto leído en el PDF del DOF, ref. 29-dic-2023): inciso a) 20 km/h en zonas de hospitales, asilos, albergues y casas hogar; b) 20 km/h en zonas y entornos escolares en vías secundarias y calles terciarias (hasta 30 km/h en vías primarias y carreteras); c) **30 km/h en calles secundarias y calles terciarias**; d) 50 km/h en avenidas primarias sin acceso controlado. Art. 35-VI (pacificación): el diseño geométrico debe considerar una velocidad de diseño de **30 km/h máxima** para calles secundarias y terciarias, y enumera medidas físicas (ampliar banquetas, reducir secciones de carril, mobiliario, pavimentos especiales, desviar el eje de la trayectoria, dispositivos de reducción de velocidad).
-- **Supuesto de interpretación:** la ley no define en su texto qué es una calle «secundaria» o «terciaria». Aquí se asume que las calles locales (OSM `residential`, `unclassified`) son las «terciarias». Hay que confirmarlo con el reglamento o la clasificación vial local.
+- **Criterio:** calles locales a ≤150 m de escuelas, salud y mercados, o a ≤350 m de la plaza: 12,6 km. Los radios son criterio mío, no norma.
+- **Lo que ordena la ley.** LGMSV art. 49: la Federación, los estados y los municipios «deberán incluir en sus reglamentos de tránsito» como medidas mínimas (III): a) 20 km/h en zonas de hospitales, asilos, albergues y casas hogar; b) 20 km/h en zonas y entornos escolares en vías secundarias y calles terciarias (hasta 30 km/h en vías primarias y carreteras); c) **30 km/h en calles secundarias y calles terciarias**; d) 50 km/h en avenidas primarias sin acceso controlado. Los incisos a) y b) se adicionaron en el DOF del 08-05-2023 (el texto consultado incluye la reforma de 29-dic-2023). La ley manda que los reglamentos lo adopten; no fija por sí sola el límite en la calle. Art. 35-VI (pacificación): el diseño geométrico debe considerar una velocidad de diseño de **30 km/h máxima** para calles secundarias y terciarias, y enumera medidas físicas (ampliar banquetas, reducir secciones de carril, mobiliario, pavimentos especiales, desviar el eje de la trayectoria, dispositivos de reducción de velocidad).
+- **Supuesto de interpretación:** el texto de la LGMSV no define «secundaria» ni «terciaria» (art. 3). La NOM-004-SEDATU-2023 sí (4.61.3): la vía terciaria tiene «un carácter estrictamente local» (también «vía local») y su tabla 7 da 30 km/h como límite. Aquí se asume que las calles locales (OSM `residential`, `living_street`) son las «terciarias». Las `unclassified` podrían ser colectoras (secundarias) y no se separaron. Falta confirmarlo con la clasificación vial local. (Esta definición la leí en el PDF de la NOM publicado por PAOT; no es el texto del DOF.)
 - **Qué muestra la capa:** dónde esos 30 y 20 km/h tendrían que verse con diseño, no solo con letreros. Hoy OSM trae 43 tramos con `maxspeed` ≤ 30.
-- **Contraste:** el Reglamento de Tequisquiapan (art. 48) fija 80 km/h en vías primarias y 60 en secundarias cuando no hay señal, y la LGMSV 49-III fija 50 y 30 km/h. Tampoco se resuelve aquí.
+- **Contraste:** el Reglamento de Tequisquiapan, según se cita en el estudio principal (art. 48: 80 km/h en primarias y 60 en secundarias sin señal), **no está verificado aquí** y parece no estar armonizado con los 50 y 30 km/h del art. 49-III. Tampoco se resuelve aquí.
 
 ### 7.4 La carretera dentro del pueblo
-LGMSV art. 37: la vía federal o estatal que entra a zona urbana «deberá adaptar su vocación, velocidad y diseño» a quienes ahí habitan. La coordinación de los 6 semáforos es una pieza de esa adaptación; el estudio principal calcula esa parte.
+LGMSV art. 37 (4.º párrafo): la vía federal o estatal que entra a zona urbana «deberá adaptar su vocación, velocidad y diseño» a quienes ahí habitan. La coordinación de los 6 semáforos es una pieza de esa adaptación; el estudio principal calcula esa parte.
 
 ## 8. Normas usadas (leídas en el texto de la ley; ver también [datos/03-leyes-normas.md](https://github.com/AlexBreu/tequisquiapan-semaforos/blob/main/datos/03-leyes-normas.md))
 
-- LGMSV (DOF 17-may-2022; ref. 29-dic-2023): art. 6 (jerarquía: peatones, ciclistas, transporte público, mercancías, particulares), 35-V (intersecciones seguras «especialmente» para peatones), 35-VI (pacificación: velocidad de diseño de 30 km/h máx. en calles secundarias y terciarias), 37 (vía federal o estatal en zona urbana), 49-III (velocidades, ver 7.3).
+- LGMSV (DOF 17-may-2022; texto consultado con reforma de 29-dic-2023): art. 6 (jerarquía: peatones, ciclistas, transporte público, mercancías, particulares), 35-V (intersecciones seguras «especialmente» para peatones), 35-VI (pacificación: velocidad de diseño de 30 km/h máx. en calles secundarias y terciarias), 37 (vía federal o estatal en zona urbana), 49-III (velocidades mínimas que deben incluir los reglamentos, ver 7.3; incisos a y b: DOF 08-05-2023), y NOM-004-SEDATU-2023 4.61.3 y tabla 7 (definición de vía terciaria).
 - **No verificadas aquí y por eso no citadas:** manuales de diseño de ciclovías y banquetas (por ejemplo, anchos mínimos o tipo de infraestructura según velocidad y volumen). Antes de diseñar hay que buscarlas y leerlas.
-- **Nota para el estudio principal:** su resumen del art. 49-III menciona 30 km/h en entorno escolar de vías primarias y 20 km/h en hospitales, pero el texto completo del inciso b) fija 20 km/h en entornos escolares de vías secundarias y calles terciarias, y el inciso c) 30 km/h en calles secundarias y terciarias. Conviene actualizar ese resumen.
 
 ## 9. Limitaciones
 

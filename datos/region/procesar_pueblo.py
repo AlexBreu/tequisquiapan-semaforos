@@ -104,6 +104,10 @@ for hw in sorted({w["hw"] for w in dentro}):
 _v = [w for w in dentro if any(k.startswith("sidewalk") or k.startswith("cycleway") for k in w["t"])]
 cov["variantes_sidewalk_cycleway"] = {"tramos": len(_v), "km": round(sum(w["Lc"] for w in _v) / 1000, 2), "claves": sorted({k for w in _v for k in w["t"] if k.startswith(("sidewalk", "cycleway"))}), "pct_long": round(100 * sum(w["Lc"] for w in _v) / sum(w["Lc"] for w in dentro), 2)}
 cov["highway_cycleway_n"] = sum(1 for w in dentro if w["hw"] == "cycleway")
+_wv = collections.Counter(w["t"]["width"] for w in dentro if "width" in w["t"])
+cov["width_valores"] = {"vias_con_width": sum(_wv.values()), "valor_10": _wv.get("10", 0) + _wv.get("10.0", 0), "valor_6": _wv.get("6", 0) + _wv.get("6.0", 0), "otros": [(k, v) for k, v in _wv.most_common() if k not in ("10", "10.0", "6", "6.0")][:8]}
+cov["oneway_yes_tramos"] = sum(1 for w in dentro if w["t"].get("oneway") == "yes")
+cov["oneway_no_tramos"] = sum(1 for w in dentro if w["t"].get("oneway") == "no")
 cov["footway_pedestrian_km"] = round(sum(w["Lc"] for w in dentro if w["hw"] in ("footway", "pedestrian")) / 1000, 2)
 _loc = [w for w in dentro if w["hw"] in ("residential", "unclassified", "living_street")]
 cov["locales"] = {"km": round(sum(w["Lc"] for w in _loc) / 1000, 1), "n": len(_loc), **{k: v["pct_long"] for k, v in cobertura(_loc, ["width", "lanes", "surface", "maxspeed", "oneway", "name"]).items()}}
@@ -248,11 +252,18 @@ for e in poi:
     elif a == "marketplace": agregar("mercado", e)
     elif a == "bus_station": agregar("terminal", e)
     elif a == "place_of_worship" and "Parroquia" in t.get("name", ""): agregar("plaza", e, "Parroquia / centro")
-    elif tu in ("hotel", "hostel", "guest_house"): agregar("hotel", e)
+    elif tu in ("hotel", "hostel", "guest_house"): agregar("hotel", e, "Hostal" if tu == "hostel" else None)   # un hostal figura con apellidos de personas: se omite el nombre
     elif le == "park": agregar("parque", e)
     elif le == "sports_centre": agregar("deporte", e)
     elif tu == "attraction" and t.get("name") in ("Letras TEQUIS",): agregar("atractivo", e)
     elif sh == "supermarket": agregar("comercio", e)
+
+# un mismo lugar puede estar mapeado dos veces (punto y contorno): se conserva uno por tipo a menos de 50 m
+_vistos = []
+for d in sorted(destinos, key=lambda d: (not d["nombre"], d["nombre"])):
+    if any(o["tipo"] == d["tipo"] and dist(o["p"], d["p"]) < 50 for o in _vistos): continue
+    _vistos.append(d)
+destinos = _vistos
 
 # anclaje a nodos del grafo (preferir calles locales o terciarias)
 nodo_xy = {k: coord[k] for k in nodos}
@@ -315,6 +326,17 @@ km_ciclo = sum(ar[i][2] for i in ciclo) / 1000
 km_ciclo_troncal = sum(ar[i][2] for i, n in ciclo.items() if n >= 4) / 1000
 km_ciclo_mayor = sum(ar[i][2] for i in ciclo if ar[i][4]["hw"] in ("primary", "primary_link", "secondary", "secondary_link", "tertiary", "tertiary_link")) / 1000
 km_ciclo_con_ancho = sum(ar[i][2] for i in ciclo if "width" in ar[i][4]["t"]) / 1000
+_mex_i = [i for i in ciclo if ar[i][4]["t"].get("ref") == "MEX 120"]
+_pad = {}
+def _r(x):
+    while _pad.setdefault(x, x) != x:
+        _pad[x] = _pad[_pad[x]]; x = _pad[x]
+    return x
+for i in _mex_i: _pad[_r(ar[i][0])] = _r(ar[i][1])
+_run = collections.Counter()
+for i in _mex_i: _run[_r(ar[i][0])] += ar[i][2]
+km_ciclo_mex = sum(ar[i][2] for i in _mex_i) / 1000
+tramo_mex_max = max(_run.values()) if _run else 0
 km_ciclo_sec_prim = sum(ar[i][2] for i in ciclo if ar[i][4]["hw"] in ("primary", "primary_link", "secondary", "secondary_link")) / 1000
 
 # ------------------------------------------------------------------ 6) banquetas / cruces a atender (PROPUESTA de prioridad)
@@ -328,6 +350,11 @@ for i, (u, v, L, pts, w) in enumerate(ar):
     if w["hw"] in ("primary", "primary_link", "secondary", "secondary_link", "tertiary", "tertiary_link") or cerca(pts, prio_pts, 220):
         banq.append(i)
 km_banq = sum(ar[i][2] for i in banq) / 1000
+def _cl(i):
+    hw = ar[i][4]["hw"]
+    return "primaria" if hw.startswith("primary") else "secundaria" if hw.startswith("secondary") else "terciaria" if hw.startswith("tertiary") else "local_cerca_de_destinos"
+desglose_banq = collections.Counter()
+for i in banq: desglose_banq[_cl(i)] += ar[i][2] / 1000
 # cruces: nodos donde una calle del tramo ciclista/banqueta se encuentra con vía de mayor jerarquía (>= terciaria)
 mayor = ("primary", "primary_link", "secondary", "secondary_link", "tertiary", "tertiary_link")
 nodos_mayor = collections.defaultdict(set)
@@ -344,6 +371,14 @@ for k, idx in nodos_mayor.items():
 # cruces/señales ya mapeados
 cruces_osm = [proy({"lat": e["lat"], "lon": e["lon"]}) for e in poi if e.get("tags", {}).get("highway") == "crossing"]
 semaforos_osm = [proy({"lat": e["lat"], "lon": e["lon"]}) for e in poi if e.get("tags", {}).get("highway") == "traffic_signals"]
+cruces_crudos = len(cruces)
+_g = []
+for c in cruces:
+    for g_ in _g:
+        if dist(c, g_[0]) < 30: break
+    else:
+        _g.append([c])
+cruces = [g_[0] for g_ in _g]                       # una intersección con dos calzadas cuenta una vez
 cruces_sin = [c for c in cruces if all(dist(c, o) > 25 for o in cruces_osm + semaforos_osm)]
 
 # ------------------------------------------------------------------ 7) calmado de tránsito (PROPUESTA)
@@ -464,15 +499,15 @@ tam = os.path.getsize(os.path.join(SALIDA, "pueblo.json"))
 
 an = {
     "radio_analisis_m": R_ANALISIS,
-    "red": {"aristas": len(ar), "nodos": len(adj), "km_motorizada_recorte": round(sum(a[2] for a in ar if dist(a[3][len(a[3]) // 2], (0, 0)) <= R_ANALISIS) / 1000, 1),
+    "red": {"aristas_todo_el_grafo": len(ar), "aristas_en_radio": sum(1 for a in ar if dist(a[3][len(a[3]) // 2], (0, 0)) <= R_ANALISIS), "nodos": len(adj), "km_motorizada_recorte": round(sum(a[2] for a in ar if dist(a[3][len(a[3]) // 2], (0, 0)) <= R_ANALISIS) / 1000, 1),
             "componentes_total": len(comp), "islas_en_analisis": len(islas), "islas_km": round(sum(comp[r][0] for r in islas) / 1000, 2),
             "pct_componente_principal": round(100 * comp[principal][0] / sum(c[0] for c in comp.values()), 1)},
     "sin_salida": {"n": len(sin_salida), "a_menos_de_12m_de_otra_calle": sin_salida_cerca, "km_medio": round(sum(s[2] for s in sin_salida) / max(1, len(sin_salida))), "por_clase": collections.Counter(s[1] for s in sin_salida)},
     "centralidad": {"fuentes_muestreadas": len(fuentes), "aristas_con_valor": len(cent)},
     "destinos": collections.Counter(d["tipo"] for d in destinos),
-    "ciclo": {"km_candidata": round(km_ciclo, 1), "km_troncal_uso_ge_4": round(km_ciclo_troncal, 1), "km_en_via_terciaria_o_mayor": round(km_ciclo_mayor, 1), "km_en_secundaria_o_primaria": round(km_ciclo_sec_prim, 1),
+    "ciclo": {"km_candidata": round(km_ciclo, 1), "km_troncal_uso_ge_4": round(km_ciclo_troncal, 1), "km_en_via_terciaria_o_mayor": round(km_ciclo_mayor, 1), "km_en_secundaria_o_primaria": round(km_ciclo_sec_prim, 1), "km_sobre_mex120": round(km_ciclo_mex, 2), "tramo_continuo_mex120_m": round(tramo_mex_max),
               "km_con_etiqueta_width": round(km_ciclo_con_ancho, 2), "pct_con_ancho": round(100 * km_ciclo_con_ancho / max(0.01, km_ciclo), 1)},
-    "banquetas": {"km_prioritarios": round(km_banq, 1), "cruces_a_revisar": len(cruces), "cruces_sin_paso_ni_semaforo_en_osm": len(cruces_sin),
+    "banquetas": {"km_prioritarios": round(km_banq, 1), "cruces_a_revisar": len(cruces), "cruces_nodos_sin_agrupar": cruces_crudos, "cruces_sin_paso_ni_semaforo_en_osm": len(cruces_sin), "desglose_km": {k: round(v, 1) for k, v in desglose_banq.items()},
                   "cruces_mapeados_osm": len(cruces_osm), "semaforos_mapeados_osm": len(semaforos_osm)},
     "calmado": {"km_calles_locales_en_zona": round(km_cal, 1), "tramos_con_maxspeed_30_o_menos": vel30},
     "sentidos": {"km_oneway_yes": round(km_uni, 1), "km_sin_par_cercano": round(km_sin_par, 1), "n_sin_par": len(sin_par_ids)},

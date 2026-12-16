@@ -192,6 +192,27 @@
   "pct_long": 0.17
  },
  "highway_cycleway_n": 0,
+ "width_valores": {
+  "vias_con_width": 125,
+  "valor_10": 90,
+  "valor_6": 21,
+  "otros": [
+   [
+    "8.0",
+    9
+   ],
+   [
+    "7.0",
+    3
+   ],
+   [
+    "15.0",
+    2
+   ]
+  ]
+ },
+ "oneway_yes_tramos": 209,
+ "oneway_no_tramos": 3,
  "footway_pedestrian_km": 2.52,
  "locales": {
   "km": 286.0,

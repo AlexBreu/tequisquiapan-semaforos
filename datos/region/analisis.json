@@ -1,7 +1,8 @@
 {
  "radio_analisis_m": 3200.0,
  "red": {
-  "aristas": 4119,
+  "aristas_todo_el_grafo": 4119,
+  "aristas_en_radio": 3795,
   "nodos": 2974,
   "km_motorizada_recorte": 305.8,
   "componentes_total": 1,
@@ -23,34 +24,43 @@
   "aristas_con_valor": 3711
  },
  "destinos": {
-  "hotel": 15,
-  "plaza": 2,
-  "parque": 8,
+  "hotel": 13,
   "comercio": 1,
-  "atractivo": 1,
-  "terminal": 2,
-  "salud": 1,
-  "mercado": 3,
+  "deporte": 3,
   "escuela": 8,
-  "deporte": 3
+  "atractivo": 1,
+  "mercado": 2,
+  "parque": 7,
+  "plaza": 1,
+  "terminal": 2,
+  "salud": 1
  },
  "ciclo": {
-  "km_candidata": 29.2,
+  "km_candidata": 29.4,
   "km_troncal_uso_ge_4": 2.5,
   "km_en_via_terciaria_o_mayor": 4.5,
   "km_en_secundaria_o_primaria": 0.6,
-  "km_con_etiqueta_width": 6.39,
-  "pct_con_ancho": 21.9
+  "km_sobre_mex120": 0.6,
+  "tramo_continuo_mex120_m": 410,
+  "km_con_etiqueta_width": 6.51,
+  "pct_con_ancho": 22.2
  },
  "banquetas": {
-  "km_prioritarios": 55.6,
-  "cruces_a_revisar": 61,
-  "cruces_sin_paso_ni_semaforo_en_osm": 51,
+  "km_prioritarios": 55.5,
+  "cruces_a_revisar": 45,
+  "cruces_nodos_sin_agrupar": 60,
+  "cruces_sin_paso_ni_semaforo_en_osm": 41,
+  "desglose_km": {
+   "primaria": 12.7,
+   "secundaria": 8.0,
+   "terciaria": 15.8,
+   "local_cerca_de_destinos": 19.0
+  },
   "cruces_mapeados_osm": 2,
   "semaforos_mapeados_osm": 15
  },
  "calmado": {
-  "km_calles_locales_en_zona": 12.7,
+  "km_calles_locales_en_zona": 12.6,
   "tramos_con_maxspeed_30_o_menos": 43
  },
  "sentidos": {
@@ -66,5 +76,5 @@
   "semaforos_osm_total": 15,
   "distancia_centro_a_mex120_m": 701
  },
- "bytes_pueblo_json": 351447
+ "bytes_pueblo_json": 351031
 }
