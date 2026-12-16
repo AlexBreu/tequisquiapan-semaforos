@@ -80,8 +80,8 @@ export class SimView {
     // marcador del auto que se sigue en el modo «tu trayecto»: un cono amarillo y un haz de luz
     this.marca = new THREE.Group();
     const mAm = new THREE.MeshBasicMaterial({ color: 0xffd23f, depthTest: false, transparent: true, opacity: 0.95 });
-    const cono = new THREE.Mesh(new THREE.ConeGeometry(0.9, 2.0, 4), mAm); cono.rotation.x = Math.PI; cono.position.y = 5.6; cono.renderOrder = 20;
-    const haz = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 9, 6), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.5 })); haz.position.y = 4.5;
+    const cono = new THREE.Mesh(new THREE.ConeGeometry(0.6, 1.4, 4), mAm); cono.rotation.x = Math.PI; cono.position.y = 4.6; cono.renderOrder = 20;
+    const haz = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3.6, 6), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.45, depthTest: false })); haz.position.y = 2.4; haz.renderOrder = 19;
     this.marca.add(cono, haz); this.marca.visible = false; this.marca.frustumCulled = false; this.grupo.add(this.marca);
     const cols = COLORES.map(c => new THREE.Color(c));
     this.cols = cols;
@@ -158,6 +158,7 @@ export class SimView {
     }
     postes.forEach((po, i) => this.pivotes[i].add(po.malla(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }))));
   }
+  escalaBrillo(k) { for (const h of this.heads) for (const g of h.g.userData.glows) g.scale.set(2.6 * k, 2.6 * k, 1); }
   actualizarSemaforos(t) {
     const sim = this.sim, parp = (Math.floor(t * 2) % 2) === 0;
     for (const h of this.heads) {

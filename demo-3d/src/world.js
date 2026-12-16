@@ -470,7 +470,7 @@ export function construirMundo() {
   const mat = matEstatico();
   const dos = matEstatico(); dos.side = THREE.DoubleSide;
   raiz.add(suelo.malla(mat, false), via.malla(mat, false), tapa.malla(mat, false), marcas.malla(matMarca(), false, false), edif.malla(mat), verde.malla(mat), puen.malla(dos));
-  raiz.userData.auditoria = AUD;
+  raiz.userData.auditoria = AUD; raiz.userData.matPuente = dos;
   raiz.userData.stats = { casas: nCasas, tris: [suelo, via, marcas, edif, verde, puen].reduce((a, l) => a + l.tris, 0) };
   return raiz;
 }

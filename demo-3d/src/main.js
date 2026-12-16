@@ -404,7 +404,8 @@ function trayectoAbrir() {
 }
 const ESC_NOMBRE = { semana: "Entre semana", finde: "Fin de semana", feria: "Feria o puente" };
 function trayMenu() {
-  trayPanel("Tu trayecto", "Un auto cruza los 6 semáforos y lo ves a la vez con semáforos sin coordinar (izquierda o arriba) y con la propuesta (derecha o abajo): mismo auto, misma llegada. Elige cuándo y desde dónde sales.",
+  const vert = innerWidth < innerHeight;
+  trayPanel("Tu trayecto", vert ? "El mismo auto cruza los 6 semáforos sin coordinar (arriba) y con la propuesta (abajo). Elige cuándo y desde dónde sales." : "Un auto cruza los 6 semáforos y lo ves a la vez con semáforos sin coordinar (izquierda) y con la propuesta (derecha): mismo auto, misma llegada. Elige cuándo y desde dónde sales.",
     [...Object.entries(ESC_NOMBRE).map(([k, t]) => ({ a: "e:" + k, t, p: est.esc === k })), { br: 1 },
      { a: "n", t: "🚗 San Juan del Río → Tequisquiapan" }, { a: "s", t: "🚗 Tequisquiapan → San Juan del Río" }, { br: 1 }, { a: "x", t: "Salir" }]);
 }
@@ -413,13 +414,15 @@ function trayectoIniciar(d) {
   for (const s of sims) s.seguirViaje(d, 2);
   ponerVista("cmp"); ctl.enabled = false; tween = null; est.seguir = null; est.pausa = false; est.velocidad = TR.vel;
   TR.ref.ini = TR.pro.ini = false;
-  document.body.classList.add("tr-activo");
-  trayPanel("En camino", "El cono amarillo marca tu auto. Es el mismo en los dos lados: sale al mismo tiempo y va a la misma velocidad libre.",
+  document.body.classList.add("tr-activo"); for (const v of [vRef, vPro]) v.escalaBrillo(0.5); puenteVidrio(true);
+  trayPanel("En camino", innerWidth < innerHeight ? "El cono amarillo es tu auto, el mismo en los dos lados." : "El cono amarillo marca tu auto. Es el mismo en los dos lados: sale al mismo tiempo y va a la misma velocidad libre.",
     [{ a: "vel", t: "Velocidad ×" + TR.vel }, { a: "x", t: "Salir" }]);
 }
+// el paso superior de la QRO 200 queda a media transparencia mientras sigues al auto: si no, tapa la cámara cuando pasa por debajo
+function puenteVidrio(on) { const m = mundo.userData.matPuente; if (!m) return; m.transparent = on; m.opacity = on ? 0.22 : 1; m.depthWrite = !on; m.needsUpdate = true; }
 function trayectoSalir() {
   TR.on = false; TR.fase = "elige";
-  document.body.classList.remove("trayecto", "tr-activo"); $("tray").classList.remove("v");
+  document.body.classList.remove("trayecto", "tr-activo"); $("tray").classList.remove("v"); for (const v of [vRef, vPro]) v.escalaBrillo(1); puenteVidrio(false);
   ctl.enabled = true; est.velocidad = TR.velAntes; chip("vel", est.velocidad);
   for (const s of sims) { s.tray = null; s.trayObj = null; }
   ponerVista("pro"); irA("general", 1.5);
@@ -463,7 +466,9 @@ function persigue(P, vista, dt) {
   }
   if (c.fin !== undefined && P.ini) return;
   const fx = -Math.sin(pt.rot), fz = -Math.cos(pt.rot);
-  const dp = new THREE.Vector3(pt.X - fx * 17, 6.5, pt.Z - fz * 17), dt2 = new THREE.Vector3(pt.X + fx * 18, 1.3, pt.Z + fz * 18);
+  // más alto y más atrás que antes: así no queda dentro de un cabezal de semáforo ni detrás de un auto o del puente; en celular vertical, aún más (la mitad de pantalla es angosta)
+  const alto = innerWidth < innerHeight ? [23, 12.5, 15] : [19, 9, 17];
+  const dp = new THREE.Vector3(pt.X - fx * alto[0], alto[1], pt.Z - fz * alto[0]), dt2 = new THREE.Vector3(pt.X + fx * alto[2], 0.6, pt.Z + fz * alto[2]);
   if (!P.ini || P.pos.distanceTo(dp) > 120) { P.pos.copy(dp); P.tgt.copy(dt2); P.ini = true; }
   else { P.pos.lerp(dp, 1 - Math.exp(-dt * 4)); P.tgt.lerp(dt2, 1 - Math.exp(-dt * 7)); }
 }
