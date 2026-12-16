@@ -410,7 +410,7 @@ function trayMenu() {
      { a: "n", t: "🚗 San Juan del Río → Tequisquiapan" }, { a: "s", t: "🚗 Tequisquiapan → San Juan del Río" }, { br: 1 }, { a: "x", t: "Salir" }]);
 }
 function trayectoIniciar(d) {
-  TR.d = d; TR.fase = "corre"; TR.t = 0;
+  TR.d = d; TR.fase = "corre"; TR.t = 0; document.body.classList.remove("tr-res");
   for (const s of sims) s.seguirViaje(d, 2);
   ponerVista("cmp"); ctl.enabled = false; tween = null; est.seguir = null; est.pausa = false; est.velocidad = TR.vel;
   TR.ref.ini = TR.pro.ini = false;
@@ -422,7 +422,7 @@ function trayectoIniciar(d) {
 function puenteVidrio(on) { const m = mundo.userData.matPuente; if (!m) return; m.transparent = on; m.opacity = on ? 0.22 : 1; m.depthWrite = !on; m.needsUpdate = true; }
 function trayectoSalir() {
   TR.on = false; TR.fase = "elige";
-  document.body.classList.remove("trayecto", "tr-activo"); $("tray").classList.remove("v"); for (const v of [vRef, vPro]) v.escalaBrillo(1); puenteVidrio(false);
+  document.body.classList.remove("trayecto", "tr-activo", "tr-res"); $("tray").classList.remove("v"); for (const v of [vRef, vPro]) v.escalaBrillo(1); puenteVidrio(false);
   ctl.enabled = true; est.velocidad = TR.velAntes; chip("vel", est.velocidad);
   for (const s of sims) { s.tray = null; s.trayObj = null; }
   ponerVista("pro"); irA("general", 1.5);
@@ -438,6 +438,7 @@ function trayectoResultado() {
     + `Un solo auto no es un promedio: cambia con cada llegada.` + (TR.hist.length > 1 ? ` Promedio de tus ${TR.hist.length} trayectos: ${prom >= 0 ? "la propuesta llega" : "la propuesta tarda"} ${Math.abs(Math.round(prom))} s ${prom >= 0 ? "antes" : "más"}.` : "")
     + (est.esc === "feria" ? " En feria el corredor ya está saturado con o sin propuesta: ahí los semáforos solos no bastan." : "")
     + ` La referencia son semáforos sin coordinar ni detectar, con desfases sorteados (el sorteo más cercano al promedio de 24): no es el estado actual de Tequisquiapan.`;
+  document.body.classList.add("tr-res");
   trayPanel("Llegaste", txt, [{ a: "otro", t: "Otro trayecto", p: 1 }, { a: "cambia", t: "Cambiar de sentido" }, { a: "x", t: "Salir" }]);
 }
 $("tray-f").onclick = e => {

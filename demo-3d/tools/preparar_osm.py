@@ -282,8 +282,20 @@ print("calles laterales con trazo real:", {k: (bool(v["in"]), bool(v["out"]), v[
 # y uno que sale de la carretera gira a la derecha. Cada entrada es {s, k, w, ent, sal}: polilíneas [x lateral, s] que PARTEN de la línea de alto (13,5 m del eje) hacia afuera.
 ACC_CLASES = CALLE_LAT + ("service",)
 DOM_MIN, DOM_MAX = -150 + 20, 1233 + 170 - 20
+def _centro(s_):
+    f = (min(max(s_, S0), S0 + DS * (len(cl) - 1)) - S0) / DS; i = min(len(cl) - 2, int(f)); t = f - i
+    return (cl[i][0] + (cl[i + 1][0] - cl[i][0]) * t, cl[i][1] + (cl[i + 1][1] - cl[i][1]) * t)
+def _rumbo(s_):
+    h = DS * 1.5; a_, b_ = _centro(s_ - h), _centro(s_ + h); dx, dz = b_[0] - a_[0], b_[1] - a_[1]; n = math.hypot(dx, dz) or 1; return dx / n, dz / n
 def a_marco(p):
-    d_, s_, q_, sd_ = proy_lado(p); return [round(sd_ * d_, 1), round(s_, 1)]
+    """punto del mundo -> [x lateral, s] del marco de la simulación, de modo que P(x, s) de marco.js (línea central + x por la normal SUAVIZADA) caiga justo en el punto:
+    la proyección al segmento más cercano no basta lejos de la carretera, donde la normal suavizada difiere unos grados de la del segmento."""
+    d_, s_, q_, sd_ = proy_lado(p); x_ = sd_ * d_
+    for _ in range(6):
+        c_ = _centro(s_); tx, tz = _rumbo(s_); nx, nz = -tz, tx
+        vx, vz = p[0] - c_[0], p[1] - c_[1]
+        x_ = vx * nx + vz * nz; s_ += vx * tx + vz * tz
+    return [round(x_, 1), round(s_, 1)]
 def densifica(pts_, paso=4.0):
     """puntos de la polilínea cada `paso` m: el marco (x lateral, s) es curvo, y un segmento largo recto en el mundo no es recto ahí"""
     o = [pts_[0]]
@@ -311,6 +323,13 @@ for i, (tg, nd) in ways.items():
         rol = "ambos" if ow in (None, "no") else ("entra" if ((fin == -1) if ow == "yes" else (fin == 0)) else "sale")
         cands.append(dict(s=s0, rol=rol, k=tg["highway"], L=Lt, tr=tr, id=i))
 cands.sort(key=lambda c_: c_["s"])
+def desplaza_mundo(pts_, off):
+    """desplaza la polilínea (en coordenadas del mundo) `off` m a la DERECHA de su sentido de avance (X este, Z sur: derecha = (-dz, dx))"""
+    o = []
+    for k, q in enumerate(pts_):
+        a_, b_ = pts_[max(0, k - 1)], pts_[min(len(pts_) - 1, k + 1)]; dx, dz = b_[0] - a_[0], b_[1] - a_[1]; n = math.hypot(dx, dz) or 1
+        o.append((q[0] - dz / n * off, q[1] + dx / n * off))
+    return o
 acc = []; grupo = []
 def cierra_grupo():
     if not grupo: return
@@ -318,8 +337,13 @@ def cierra_grupo():
         ok = sorted([g for g in grupo if g["rol"] in roles], key=lambda g: -g["L"]); return ok[0] if ok else None
     e_i, e_o = mej(("entra", "ambos")), mej(("sale", "ambos"))
     ref = e_i or e_o
+    tr_i = densifica(e_i["tr"]) if e_i else None; tr_o = densifica(e_o["tr"]) if e_o else None
+    if e_i is not None and e_i is e_o:
+        # la misma calle de doble sentido: cada sentido va por su derecha (a w/4 del eje, como las laterales), no de frente por la misma línea
+        off = min(1.75, CLASE.get(ref["k"], 6.0) / 4)
+        tr_o = desplaza_mundo(tr_o, off); tr_i = desplaza_mundo(tr_i, -off)            # la polilínea va hacia afuera: el que ENTRA la recorre al revés, su derecha es la izquierda de ésta
     acc.append(dict(s=round(sum(g["s"] for g in grupo) / len(grupo), 1), k=ref["k"], w=CLASE.get(ref["k"], 6.0), way=ref["id"],
-                    ent=[a_marco(q) for q in densifica(e_i["tr"])] if e_i else None, sal=[a_marco(q) for q in densifica(e_o["tr"])] if e_o else None))
+                    ent=[a_marco(q) for q in tr_i] if tr_i else None, sal=[a_marco(q) for q in tr_o] if tr_o else None))
 for c_ in cands:
     if grupo and c_["s"] - grupo[-1]["s"] > 14: cierra_grupo(); grupo = []
     grupo.append(c_)

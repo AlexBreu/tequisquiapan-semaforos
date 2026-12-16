@@ -91,7 +91,7 @@ function bez(P0, P1, P2, n = 16) {
 function acumula(pts) { let L = 0; return pts.map((q, i) => { if (i) L += Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]); return [q[0], q[1], L]; }); }
 function dedup(pts) { const o = [pts[0]]; for (const q of pts.slice(1)) if (Math.hypot(q[0] - o[o.length - 1][0], q[1] - o[o.length - 1][1]) > 0.05) o.push(q); return o; }
 // suaviza las esquinas de la polilínea (corte de esquinas de Chaikin; conserva el primer y el último punto): un auto no da una esquina de 80° en seco
-function chaikin(pts, it = 2) {
+function chaikin(pts, it = 3) {
   for (let k = 0; k < it && pts.length > 2; k++) {
     const o = [pts[0]];
     for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1]; o.push([0.75 * a[0] + 0.25 * b[0], 0.75 * a[1] + 0.25 * b[1]], [0.25 * a[0] + 0.75 * b[0], 0.25 * a[1] + 0.75 * b[1]]); }
@@ -103,6 +103,7 @@ export const ACCESOS = (GEO.acc || []).filter(a => a.s > DOM0 + 25 && a.s < DOM1
   const r = { id, s: a.s, k: a.k, w: a.w, q: Q_ACC[a.k] ?? 20 };
   const unit = (p, q) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[0] - p[0]) / d, (q[1] - p[1]) / d]; };
   // solo hay entrada/salida si la calle llega a la carretera con un ángulo que un auto puede tomar con un giro a la derecha de a lo más ~130° (una calle casi paralela y en sentido contrario exigiría una vuelta en U)
+  // (si entrada y salida son la misma calle de doble sentido, preparar_osm.py ya desplazó cada sentido a su derecha, en el mundo)
   const calleEnt = a.ent && a.ent.length >= 2 ? chaikin(dedup(a.ent.slice().reverse())) : null, calleSal = a.sal && a.sal.length >= 2 ? chaikin(dedup(a.sal)) : null;
   const tgE = calleEnt && calleEnt.length >= 2 ? unit(calleEnt[calleEnt.length - 2], calleEnt[calleEnt.length - 1]) : null, tgS = calleSal && calleSal.length >= 2 ? unit(calleSal[0], calleSal[1]) : null;
   if (tgE && tgE[0] < -0.25 && tgE[1] >= -0.64) {
@@ -379,7 +380,7 @@ export class Sim {
   // desfases: coordinados (los del estudio) o, en la referencia sin coordinar, un sorteo al azar REPRESENTATIVO.
   // Un solo sorteo cualquiera puede salir muy bueno o muy malo en un sentido (el sorteo que se usaba antes daba +50 % de demora
   // hacia el norte, a más de 2 desviaciones del promedio). Se tomó el sorteo más cercano al promedio de 24 sorteos en AMBOS
-  // sentidos (demora entre semana: norte 146 s y sur 160 s contra promedios de 142 y 156; fin de semana: 233 y 213 contra 238 y 202).
+  // sentidos (cifras medidas ANTES de simular las calles laterales y los accesos del este; las demoras actuales están en el README).
   calcOffsets(key) {
     const pl = PLANES[key];
     if (this.opts.coordinar) return pl.off.slice();
@@ -538,6 +539,7 @@ export class Sim {
         const rr = rng32((((this.opts.semilla | 0) + 1) * 2654435761 + d * 40503 + veh.seq * 2246822519) >>> 0);
         veh.len = rr() < 0.05 ? 9.0 : 4.5; veh.col = Math.floor(rr() * 7); veh.v0 = 12.5 * (0.88 + 0.24 * rr());
         if (this.trayObj && this.trayObj.d === d && veh.seq === this.trayObj.seq) { veh.len = 4.5; veh.tray = true; veh.noGira = true; this.tray = veh; this.trayObj = null; }
+        veh.exitAt = d === 0 && !veh.tray && veh.len < 6 ? this.exitAcc(veh.seq) : -1;
         this.pend[d].push(veh);
         this.nextArr[d] = this.expo(d, this.qDir(d));
       }
@@ -550,6 +552,7 @@ export class Sim {
           if (e > esp) { esp = e; mejor = L; }
         }
         const veh = this.pend[d][0];
+        if (d === 0 && veh.exitAt >= 0) { const L1 = this.main[0][1], l1 = L1.cars[L1.cars.length - 1], e1 = l1 ? l1.u - l1.len : 1e9; if (e1 >= 9) { mejor = L1; esp = e1; } }      // quien saldrá por un acceso de la derecha entra al carril exterior
         if (esp < 9) break;
         this.pend[d].shift();
         veh.u = 0; veh.v = Math.min(veh.v0 * 0.9, esp > 40 ? 99 : 6); veh.lane = mejor; veh.t0 = this.t;
@@ -581,7 +584,8 @@ export class Sim {
       // llegadas por número (como las laterales): el largo, color y velocidad salen del número de llegada, así el auto N es el mismo en la referencia y en la propuesta
       while (this.t >= this.accNext[i]) {
         const seq = this.accSeq[i]++, rr = rng32((((this.opts.semilla | 0) + 1) * 2654435761 + (i + 61) * 40503 + seq * 2246822519) >>> 0);
-        if (this.accPend[i].length < 8) this.accPend[i].push({ len: rr() < 0.04 ? 9.0 : 4.5, col: Math.floor(rr() * 7), v0: 8 * (0.9 + 0.2 * rr()), t: this.t });
+        const q = { len: rr() < 0.04 ? 9.0 : 4.5, col: Math.floor(rr() * 7), v0: 8 * (0.9 + 0.2 * rr()), vh: 12.5 * (0.88 + 0.24 * rr()), t: this.t };
+        if (this.accPend[i].length < 8) this.accPend[i].push(q); else this.M.accPerdidas = (this.M.accPerdidas || 0) + 1;      // la cola de espera de un acceso es finita: se cuenta lo que no cabe
         this.accNext[i] = this.expoAcc(i);
       }
       const L = this.acc[i].ent;
@@ -589,7 +593,7 @@ export class Sim {
         const lead = L.cars[L.cars.length - 1];
         if (lead && lead.u - lead.len <= 10) break;
         const q = this.accPend[i].shift();
-        L.cars.push({ id: this.id++, u: 0, v: 4, len: q.len, v0: q.v0, col: q.col, tipo: "car", t0: q.t, paradas: 0, parado: false, desv: 0, lane: L, dAcc: true, noGira: true, pasa: false });
+        L.cars.push({ id: this.id++, u: 0, v: 4, len: q.len, v0: q.v0, col: q.col, tipo: "car", t0: q.t, paradas: 0, parado: false, desv: 0, lane: L, dAcc: true, noGira: true, pasa: false, vh: q.vh });
       }
     });
   }
@@ -599,24 +603,39 @@ export class Sim {
     let lead = null, fol = null;
     for (const q of M.cars) { if (q.u > uM) lead = q; else { fol = q; break; } }
     const relaja = (c.espera || 0) > 12;
+    // tras 30 s esperando, quien viene por la carretera deja entrar si el hueco simplemente cabe (un hueco abierto en la cola)
+    if ((c.espera || 0) > 30 && (!lead || !fol || lead.u - lead.len - fol.u >= c.len + 3)) return true;
     const gL = lead ? lead.u - lead.len - (uM + 2.3) : 1e9;
     const gF = fol ? (uM - 2.3) - (fol.u + (relaja ? fol.v * 1.5 : fol.v * 4.0)) : 1e9;
     return gL >= (relaja ? 5 : 8) && gF >= (relaja ? 5 + 0.5 * (fol ? fol.v : 0) : 7);
   }
   fusionAcc(L, c) {
     const M = this.main[0][1];
-    let i = 0; while (i < M.cars.length && M.cars[i].u > L.uM) i++;
-    const lead = i > 0 ? M.cars[i - 1] : null, fol = M.cars[i];
-    if ((fol && fol.u > L.uM - c.len - 1.0) || (lead && lead.u - lead.len < L.uM + 1.0)) { c.u = L.len - 0.01; c.v = 0; return false; }      // no cabe todavía: espera al final del giro
-    c.u = L.uM; c.xoff = 0; c.t0 = this.t; c.pasa = true;
-    M.cars.splice(i, 0, c);
+    // lo más cerca posible del punto de incorporación que quepa detrás del líder; si el seguidor queda encima, el modelo de seguimiento lo hace frenar
+    let u = L.uM, k = 0;
+    while (k < M.cars.length && M.cars[k].u > u) k++;
+    const ld = k > 0 ? M.cars[k - 1] : null, fl = M.cars[k];
+    const maxU = ld ? ld.u - ld.len - 0.5 : Infinity, minU = fl ? fl.u + c.len + 0.3 : -Infinity;
+    u = Math.min(u, maxU); if (u < minU && minU <= maxU) u = minU;       // si cabe entre los dos, se coloca donde quepa
+    k = 0; while (k < M.cars.length && M.cars[k].u > u) k++;
+    const fol = M.cars[k];
+    if (fol && fol.u > u - c.len - 0.5) fol.v = Math.min(fol.v, Math.max(c.v, 2) * 0.8);
+    c.lane = M; c.u = u; c.xoff = 0; c.t0 = this.t; c.pasa = true;
+    c.v0 = c.vh || 12.5;                                      // ya en la carretera: velocidad libre de carretera (la de calle quedaba en ~29 km/h y formaba pelotones)
+    if (u > S[0] - 60 - DOM0) c.contado = true;                // se incorpora después del lazo de conteo del cruce 1: no es una llegada a ese lazo
+    M.cars.splice(k, 0, c);
     this.M.accIn = (this.M.accIn || 0) + 1;
     return true;
   }
-  // el auto N del carril exterior norte sale (gira a la derecha) por el acceso a si su sorteo, fijo por número, cae por debajo de la fracción de salida
-  decideSale(c, a) {
-    const rr = rng32((((this.opts.semilla | 0) + 1) * 2654435761 + (a.a.id + 91) * 40503 + c.seq * 2246822519) >>> 0);
-    return rr() < this.qAcc(a.a.id) / (0.5 * this.qDir(0));
+  // el número de llegada decide, al nacer, si el auto saldrá por un acceso y por cuál (el primero cuyo sorteo cae); así es el MISMO auto en la referencia y en la propuesta
+  // y se le da el carril exterior si cabe. P(salir por el acceso i) = q_i / qNB (veh/h de salida del acceso entre el flujo del sentido)
+  exitAcc(seq) {
+    for (const a of this.acc) {
+      if (!a.sal) continue;
+      const rr = rng32((((this.opts.semilla | 0) + 1) * 2654435761 + (a.a.id + 91) * 40503 + seq * 2246822519) >>> 0);
+      if (rr() < this.qAcc(a.a.id) / this.qDir(0)) return a.a.id;
+    }
+    return -1;
   }
   // aceleración del modelo IDM con obstáculos (líder, semáforo, peatón)
   acel(L, c, lead) {
@@ -659,7 +678,7 @@ export class Sim {
       // sale por un acceso de la derecha (solo desde el carril exterior norte; el auto que se sigue en «tu trayecto» no sale)
       if (L.tipo === "main" && L.dir === 0 && L.k === 1 && c.seq !== undefined && !c.noGira && !c.tray && c.len < 6) for (const a of this.acc) {
         if (!a.sal) continue;
-        if (c.u >= a.sal.uEx && c.u < a.sal.uEx + 14 && !(c.exDec && c.exDec[a.a.id])) { (c.exDec = c.exDec || {})[a.a.id] = true; if (this.decideSale(c, a)) (salen = salen || []).push([c, a]); }
+        if (c.u >= a.sal.uEx && c.u < a.sal.uEx + 14 && !(c.exDec && c.exDec[a.a.id])) { (c.exDec = c.exDec || {})[a.a.id] = true; if (c.exitAt === a.a.id) (salen = salen || []).push([c, a]); }
       }
       // el que va a girar a la izquierda se pasa a la bahía al llegar a su inicio
       if (L.bays && L.bays.length && c.len < 6 && c.tipo === "car" && !c.noGira) for (const b of L.bays) {
@@ -680,7 +699,7 @@ export class Sim {
     }
     if (salen) for (const [c, a] of salen) {
       cars.splice(cars.indexOf(c), 1);
-      c.u = Math.max(0, c.u - a.sal.uEx); c.lane = a.sal; c.dAcc = true; c.pasa = true;
+      c.u = Math.max(0, c.u - a.sal.uEx); c.lane = a.sal; c.dAcc = true; c.pasa = true; c.v0 = Math.min(c.v0, 9);      // en la calle del acceso va a velocidad de calle
       let i = 0; while (i < a.sal.cars.length && a.sal.cars[i].u > c.u) i++;
       a.sal.cars.splice(i, 0, c);
       this.M.accOut = (this.M.accOut || 0) + 1;

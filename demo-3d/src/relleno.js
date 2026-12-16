@@ -1,6 +1,7 @@
 // Tráfico de RELLENO: autos decorativos que van y vienen por las calles de OpenStreetMap y los accesos, para que la escena no se vea vacía.
 // NO es la simulación: no tienen semáforos, no interactúan con la carretera y no cuentan en ninguna medida. Son los mismos en la referencia y en la propuesta.
 import { GEO } from "./geo.js";
+import { P } from "./marco.js";
 
 const CLASES = new Set(["residential", "tertiary", "unclassified", "living_street", "service", "secondary"]);
 const MARGEN = 14.5;                                 // los autos no pasan de aquí hacia la carretera: se «incorporan» y desaparecen antes de la banqueta
@@ -14,6 +15,8 @@ export function rutasRelleno() {
   // las calles laterales de cada cruce YA tienen autos simulados (lateral.js / sim.js): el relleno no pasa por ahí para no encimarse
   const simuladas = [];
   for (const e of Object.values(GEO.lat || {})) for (const t of ["in", "out"]) if (e[t]) for (let i = 0; i < e[t].length - 1; i++) { const a = e[t][i], b = e[t][i + 1], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4)); for (let k = 0; k <= n; k++) simuladas.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); }
+  // los accesos del lado este SIN semáforo también llevan autos simulados (GEO.acc, polilíneas [x lateral, s])
+  for (const a of GEO.acc || []) for (const t of [a.ent, a.sal]) if (t) for (let i = 0; i < t.length - 1; i++) { const n = Math.max(1, Math.ceil(Math.hypot(t[i + 1][0] - t[i][0], t[i + 1][1] - t[i][1]) / 3)); for (let k = 0; k <= n; k++) simuladas.push(P(t[i][0] + (t[i + 1][0] - t[i][0]) * k / n, t[i][1] + (t[i + 1][1] - t[i][1]) * k / n)); }
   const enSimulada = (X, Z) => { for (const q of simuladas) if ((q[0] - X) ** 2 + (q[1] - Z) ** 2 < 49) return true; return false; };
   const tramos = [];
   for (const c of GEO.calles) {

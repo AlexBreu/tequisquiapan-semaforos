@@ -117,13 +117,6 @@ body.trayecto #panel,body.trayecto #der,body.trayecto #abajo,body.trayecto #sup,
 body.trayecto #etqs{display:none}
 body:not(.final) #tour-libre{display:inline-block}
 body:not(.ing) .solo-ing{display:none}
-@media (max-height:500px) and (orientation:landscape){   /* celular horizontal: la tarjeta del trayecto ocupa lo mínimo */
-  #tray{bottom:6px;width:min(420px,calc(100vw - 20px));padding:6px 10px 6px}
-  #tray-d{display:none}
-  #tray-t{font-size:14px;margin-bottom:3px}
-  #tray .btn{padding:4px 8px;font-size:12px}
-  .trhud{top:30px}
-}
 @media (max-width:760px){
   #panel{right:12px;width:auto;bottom:12px;top:56px}
   #der,#abajo,#reloj,.solo-pc{display:none!important}
@@ -143,16 +136,23 @@ body:not(.ing) .solo-ing{display:none}
   #tray-t{font-size:16px;margin-bottom:2px}
   #tray-d{font-size:12.5px;margin-bottom:6px;line-height:1.35}
   .trhud{font-size:13.5px;padding:3px 8px}
-  #tray-t{font-size:16px}
-  #tray-d{font-size:13px}
   #tray .btn{padding:6px 9px;font-size:13px}
   #tr-a{left:10px;top:64px}
   #tr-b{left:10px;top:calc(var(--vis,100vh)/2 + 36px)}
-  .trhud{font-size:14px;padding:3px 8px}
   #osm{right:auto;left:8px;top:6px;bottom:auto;font-size:9px;max-width:60vw;text-align:left}
   body.en-tour #sup{top:auto;bottom:auto;display:none}
   #cabeceras span{font-size:11px;padding:3px 9px}
   .vert #cabeceras .a{top:34px}
+}
+/* celular horizontal: la tarjeta del trayecto ocupa lo mínimo y los marcadores van uno sobre cada mitad (va DESPUÉS del bloque de 760 px para ganarle) */
+@media (max-height:500px) and (orientation:landscape){
+  #tray{bottom:6px;width:min(420px,calc(100vw - 20px));padding:6px 10px 6px}
+  body:not(.tr-res) #tray-d{display:none}
+  #tray-d{font-size:12px;margin-bottom:4px;line-height:1.3;max-height:90px;overflow:auto}
+  #tray-t{font-size:14px;margin-bottom:3px}
+  #tray .btn{padding:4px 8px;font-size:12px}
+  #tr-a,#tr-b{top:30px;font-size:13px}
+  #tr-a{left:10px}#tr-b{left:calc(50% + 10px)}
 }
 /* celular vertical: la vista comparada se parte en dos filas */
 .vert.comparar::after{left:0;right:0;top:calc(var(--vis,100vh)/2);bottom:auto;width:auto;height:2px}
@@ -288,7 +288,7 @@ body:not(.ing) .solo-ing{display:none}
   <p><span class="chip e">ESTUDIO</span> Ciclo, verdes, amarillos, todo-rojo y desfases de cada cruce y escenario (<code>calculo/calculo.py</code>), distancias entre cruces, demanda por escenario, tiempos peatonales.</p>
   <p><span class="chip i">ILUSTRACIÓN</span> Lazos, cámaras, mensajes entre controladores, botón, ambulancia, el puente (su ubicación es aproximada), edificios y árboles, y los números de la tabla «Referencia contra propuesta». Los autos siguen un modelo sencillo de seguimiento (IDM) y no están calibrados.</p>
   <h3>Lo que no hace la maqueta</h3>
-  <p>Hay vueltas a la izquierda desde la carretera (en las bahías que marca el mapa, con flecha) y el paso de un carril a la bahía, pero no vueltas a la derecha desde la carretera ni adelantamientos. Las calles laterales de cada semáforo sí llevan autos simulados que respetan su semáforo: en V. Carranza el poniente (una sola calle de doble sentido, así la dibujamos por testimonio; OpenStreetMap la trae como dos vías de un solo sentido) gira al norte o al sur, mitad y mitad (supuesto), y el oriente llega por Lázaro Cárdenas, del norte o del sur (mitad y mitad, supuesto), y solo se incorpora hacia el norte (con la mitad del flujo lateral normal, también supuesto); en los demás cruces siguen derecho, sin verificar. Esas calles se dibujan torcidas al trazo real del mapa solo en la imagen; la simulación las corre en línea recta. La referencia («sin coordinar») usa los mismos tiempos con desfases sorteados (se tomó el sorteo más cercano al promedio de 24 sorteos, para que no dependa de una tirada afortunada o mala): no es el estado actual de los semáforos, que no se ha medido. Los diez accesos del lado este que desembocan en la calzada norte sin semáforo (calles y accesos de servicio de OpenStreetMap) también están simulados: entran solo con giro a la derecha hacia el norte, esperan un hueco en el carril exterior (aceptación de hueco) y otros autos salen de la carretera por ellos; los volúmenes (20 a 40 veh/h de entrada por acceso, y tantas salidas como entradas) son un supuesto sin aforo. Los autos que van y vienen por las demás calles son decoración: no están simulados y no entran en ninguna medida. Las cabezas de los dos sentidos no se escalonan: quien no alcanza a cruzar completo espera en el refugio al siguiente avance.</p>
+  <p>Hay vueltas a la izquierda desde la carretera (en las bahías que marca el mapa, con flecha) y el paso de un carril a la bahía, pero no adelantamientos; las vueltas a la derecha desde y hacia la carretera solo existen en los accesos del lado este (más abajo). Las calles laterales de cada semáforo sí llevan autos simulados que respetan su semáforo: en V. Carranza el poniente (una sola calle de doble sentido, así la dibujamos por testimonio; OpenStreetMap la trae como dos vías de un solo sentido) gira al norte o al sur, mitad y mitad (supuesto), y el oriente llega por Lázaro Cárdenas, del norte o del sur (mitad y mitad, supuesto), y solo se incorpora hacia el norte (con la mitad del flujo lateral normal, también supuesto); en los demás cruces siguen derecho, sin verificar. Esas calles se dibujan torcidas al trazo real del mapa solo en la imagen; la simulación las corre en línea recta. La referencia («sin coordinar») usa los mismos tiempos con desfases sorteados (se tomó el sorteo más cercano al promedio de 24 sorteos, para que no dependa de una tirada afortunada o mala): no es el estado actual de los semáforos, que no se ha medido. Los accesos del lado este que desembocan en la calzada norte sin semáforo (diez con trazo de OpenStreetMap: siete con entrada y nueve con salida) también están simulados: los autos entran solo con giro a la derecha hacia el norte y esperan un hueco en el carril exterior (aceptación de hueco, con cortesía tras 30 s de espera), y otros salen de la carretera por ellos. Que la calzada norte vaya separada por camellón (por eso solo derecha-adentro y derecha-afuera) es un supuesto tomado del dibujo, sin verificar en campo. Los volúmenes (20 a 40 veh/h de entrada por acceso entre semana, que crecen hasta 32 a 64 en feria; las salidas se sortean con una fracción del mismo orden) son un supuesto sin aforo, y las demoras del recorrido de «Tu trayecto» y de la tabla de referencia contra propuesta dependen de ellos. Los autos que van y vienen por las demás calles son decoración: no están simulados y no entran en ninguna medida. Las cabezas de los dos sentidos no se escalonan: quien no alcanza a cruzar completo espera en el refugio al siguiente avance.</p>
   <h3>De dónde sale el paisaje</h3>
   <p>La línea de la carretera, la curva, las calles, el arroyo, los parques y escuelas y el paso superior de la QRO 200 vienen de OpenStreetMap (© colaboradores, licencia ODbL). OpenStreetMap casi no tiene contornos de edificios en esta zona, así que las casas y los comercios se generan sobre las calles reales: <b>no son los edificios verdaderos</b>.</p>
   <h3>Dudas abiertas</h3>

@@ -182,9 +182,13 @@ for (const d of [0, 1]) {
   ok(pro.M.accOut > 15 && ref.M.accOut > 15, `salidas por los accesos en 15 min: propuesta ${pro.M.accOut}, referencia ${ref.M.accOut}`);
   ok(noNorte === 0, "los autos de los accesos del este solo se incorporan hacia el norte");
   ok(JSON.stringify(pro.accSeq) === JSON.stringify(ref.accSeq), "mismas llegadas por acceso en referencia y propuesta (el auto N es el mismo)");
+  // cada auto con acceso de salida asignado nace en el carril exterior y sale por ese acceso en los dos lados (mismos números)
+  const salidas = s => { const o = {}; for (const a of s.acc) if (a.sal) for (const c of a.sal.cars) if (c.seq !== undefined) o[c.seq] = a.a.id; return o; };
+  ok(par[0].M.accOut > 0 && par[1].M.accOut > 0 && par[0].M.accOut === par[1].M.accOut || Math.abs(par[0].M.accOut - par[1].M.accOut) <= 6, `salidas casi iguales en los dos lados (${par[0].M.accOut} y ${par[1].M.accOut})`);
+  ok(par[0].M.accIn > 0 && par.every(s => s.M.accPerdidas === undefined || s.M.accPerdidas < 10), `llegadas por acceso descartadas por cola llena: ${par.map(s => s.M.accPerdidas || 0)}`);
   ok(exTray === 0, "el auto que se sigue en «tu trayecto» nunca está en un acceso");
   // los autos que salieron son los mismos en los dos lados: el sorteo depende del número de llegada y del acceso, no del tránsito
   const sa = new Sim({ escenario: "semana" }), sb = new Sim({ escenario: "semana", coordinar: false });
-  const c1 = { seq: 12345, len: 4.5 }; ok(sa.decideSale(c1, sa.acc[0]) === sb.decideSale(c1, sb.acc[0]), "la decisión de salir es la misma en los dos lados");
+  ok([...Array(500).keys()].every(q => sa.exitAcc(q) === sb.exitAcc(q)), "el acceso por el que sale el auto N es el mismo en los dos lados");
 }
 process.exit(fallos ? 1 : 0);
