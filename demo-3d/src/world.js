@@ -191,13 +191,13 @@ export function construirMundo() {
       if (hayIn && hayOut && compartida(c, lado)) {
         const pi = cintaLateral(c, lado, "in", -(s + off)), po = cintaLateral(c, lado, "out", -(s - off));
         const cen = pi.map((q, k) => [(q[0] + po[k][0]) / 2, (q[1] + po[k][1]) / 2]); cen.termina = pi.termina; cen.w = pi.w;
-        via.cinta(cen, Math.max(cen.w, 6), 0.065, cuerpoL(pi.k)); aceras(cen, Math.max(cen.w, 6)); unir(cen, Math.max(cen.w, 6));
+        via.cinta(cen, Math.max(cen.w, 6), 0.065, cuerpoL(pi.k)); via.cinta(cen.slice(0, 4), Math.max(cen.w, 6), 0.135, cuerpoL(pi.k)); aceras(cen, Math.max(cen.w, 6)); unir(cen, Math.max(cen.w, 6));
         AUD.push({ k: "lat", id: c + lado + "ambos", pts: cen.map(q => [q[0], q[1]]), termina: !!cen.termina, w: Math.max(cen.w, 6) });
       } else {
         const par = {}; for (const tipo of ["in", "out"]) if (tipo === "in" ? hayIn : hayOut) par[tipo] = cintaLateral(c, lado, tipo, -(s + (tipo === "in" ? off : -off)));
         for (const tipo of ["in", "out"]) {
           const pts = par[tipo]; if (!pts) continue;
-          via.cinta(pts, pts.w, 0.065, cuerpoL(pts.k)); aceras(pts, pts.w, par.in && par.out ? exterior(pts, par[tipo === "in" ? "out" : "in"]) : [1, -1]); unir(pts, pts.w);
+          via.cinta(pts, pts.w, 0.065, cuerpoL(pts.k)); via.cinta(pts.slice(0, 4), pts.w, 0.135, cuerpoL(pts.k)); aceras(pts, pts.w, par.in && par.out ? exterior(pts, par[tipo === "in" ? "out" : "in"]) : [1, -1]); unir(pts, pts.w);
           AUD.push({ k: "lat", id: c + lado + tipo, pts: pts.map(q => [q[0], q[1]]), termina: !!pts.termina, w: pts.w });
         }
       }
@@ -237,6 +237,17 @@ export function construirMundo() {
       if (!near && c.k !== "primary_link" && c.k !== "tertiary_link" && c.k !== "track" && c.k !== "service") calleSamples.push({ p, w: c.w });
     }
     vaciar();
+    // boca: la banqueta (y 0,12) corre continua frente a la carretera y taparía la entrada de la calle; se pavimenta el rebaje de cada calle que llega a la calzada
+    if (c.k !== "track" && c.k !== "primary_link" && c.k !== "tertiary_link") for (const dir of [1, -1]) {
+      const q = dir === 1 ? pts : pts.slice().reverse(), dd = q.map(p => distEje(p[0], p[1])[0]);
+      if (dd[0] > 15 || dd[0] < 3) continue;
+      let i = 0; while (i < q.length && dd[i] < 9.9) i++;
+      if (i >= q.length) continue;
+      const boca = [q[Math.max(0, i - 1)]]; let j = i;
+      while (j < q.length && dd[j] < 16.5) boca.push(q[j++]);
+      if (j < q.length) boca.push(q[j]);
+      if (boca.length >= 3 && dd[Math.min(q.length - 1, j)] > dd[i] + 2) { via.cinta(boca, c.w, 0.135, cuerpo); AUD.push({ k: "boca", id: GEO.calles.indexOf(c), pts: boca.map(p => [p[0], p[1]]), w: c.w }); }
+    }
     if (c.k !== "tertiary_link" && c.k !== "primary_link") for (const p of pts) { marca(p[0], p[1], c.w / 2 + 1.0); for (let a = -6; a <= 6; a += 2) for (let b = -6; b <= 6; b += 2) if (a * a + b * b <= 36) callesOc.add(ck(p[0] + a, p[1] + b)); }
   }
   for (const a of GEO.agua) { suelo.cinta(a.p, a.k === "canal" ? 4 : 3, -0.02, 0x5a8fb5); for (const p of a.p) marca(p[0], p[1], 5); }

@@ -284,6 +284,13 @@ ACC_CLASES = CALLE_LAT + ("service",)
 DOM_MIN, DOM_MAX = -150 + 20, 1233 + 170 - 20
 def a_marco(p):
     d_, s_, q_, sd_ = proy_lado(p); return [round(sd_ * d_, 1), round(s_, 1)]
+def densifica(pts_, paso=4.0):
+    """puntos de la polilínea cada `paso` m: el marco (x lateral, s) es curvo, y un segmento largo recto en el mundo no es recto ahí"""
+    o = [pts_[0]]
+    for p0, p1 in zip(pts_, pts_[1:]):
+        n = max(1, int(math.hypot(p1[0] - p0[0], p1[1] - p0[1]) / paso))
+        for k in range(1, n + 1): o.append((p0[0] + (p1[0] - p0[0]) * k / n, p0[1] + (p1[1] - p0[1]) * k / n))
+    return o
 cands = []
 for i, (tg, nd) in ways.items():
     if tg.get("highway") not in ACC_CLASES or tg.get("name") == NAME or tg.get("bridge"): continue
@@ -312,7 +319,7 @@ def cierra_grupo():
     e_i, e_o = mej(("entra", "ambos")), mej(("sale", "ambos"))
     ref = e_i or e_o
     acc.append(dict(s=round(sum(g["s"] for g in grupo) / len(grupo), 1), k=ref["k"], w=CLASE.get(ref["k"], 6.0), way=ref["id"],
-                    ent=[a_marco(q) for q in e_i["tr"]] if e_i else None, sal=[a_marco(q) for q in e_o["tr"]] if e_o else None))
+                    ent=[a_marco(q) for q in densifica(e_i["tr"])] if e_i else None, sal=[a_marco(q) for q in densifica(e_o["tr"])] if e_o else None))
 for c_ in cands:
     if grupo and c_["s"] - grupo[-1]["s"] > 14: cierra_grupo(); grupo = []
     grupo.append(c_)

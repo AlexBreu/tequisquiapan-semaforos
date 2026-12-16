@@ -8,7 +8,7 @@ globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext:
 const { construirMundo } = await import("../src/world.js");
 const { GEO } = await import("../src/geo.js");
 const { distEje } = await import("../src/marco.js");
-const { LATERALES, BAHIAS } = await import("../src/sim.js");
+const { LATERALES, BAHIAS, ACCESOS } = await import("../src/sim.js");
 const { writeFileSync } = await import("node:fs");
 const raiz = construirMundo(), A = raiz.userData.auditoria;
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -21,6 +21,7 @@ const calzada = p => distEje(p[0], p[1])[0];
 // 1) extremos
 const largo = a => a.pts.reduce((s, q, i, r) => i ? s + dist(q, r[i - 1]) : 0, 0);
 for (const [n, a] of A.entries()) {
+  if (a.k === "boca") continue;                                               // los rebajes de banqueta van encima de su calle a propósito (se revisan abajo)
   if (a.k === "osm" && largo(a) < 12) continue;                                // enlaces de un par de metros dentro del cruce
   for (const fin of [0, 1]) {
     const p = fin ? a.pts[a.pts.length - 1] : a.pts[0];
@@ -39,7 +40,8 @@ for (const [n, a] of A.entries()) {
 }
 // 2) cintas encimadas
 for (let i = 0; i < A.length; i++) for (let j = i + 1; j < A.length; j++) {
-  const a = A[i], b = A[j]; if (a.k === "lat" && b.k === "lat" && a.id.slice(0, 2) === b.id.slice(0, 2)) { /* los dos carriles de una misma calle van a ±1.75 m a propósito */ }
+  const a = A[i], b = A[j]; if (a.k === "boca" || b.k === "boca") continue;
+  if (a.k === "lat" && b.k === "lat" && a.id.slice(0, 2) === b.id.slice(0, 2)) { /* los dos carriles de una misma calle van a ±1.75 m a propósito */ }
   let largo = 0, ult = null, n = 0;
   for (const p of a.pts) { if (dPunto(p, b.pts) < 3 && calzada(p) > 15) { n++; if (ult) largo += dist(p, ult); ult = p; } else ult = null; }
   if (largo > 10 && !(a.k === "lat" && b.k === "lat" && a.id.slice(0, 2) === b.id.slice(0, 2))) (a.k === "osm" && b.k === "osm" ? avisos : fallos).push(`encimadas ${a.k} ${a.id} y ${b.k} ${b.id}: ${largo.toFixed(0)} m a menos de 3 m${a.k === "osm" && b.k === "osm" ? " (dos vías de OSM casi encimadas: dato de OSM)" : ""}`);
@@ -84,10 +86,10 @@ for (const esc of ["semana", "finde", "feria"]) {
   const sim = new Sim({ escenario: esc, coordinar: prop, semilla: 20261214, deteccion: prop, peaton: false });
   for (let t = 0; t < 900; t += 1) {
     sim.paso(1);
-    for (const L of sim.lanes) if (L.tipo === "lat" || L.tipo === "izq") for (const c of L.cars) {
+    for (const L of sim.lanes) if (L.tipo === "lat" || L.tipo === "izq" || L.tipo === "acc") for (const c of L.cars) {
       const [x, z, r] = sim.pose(L, c.u, c);
       const w = poseLateral(L, x, z, c) || [...aMundo(x + (c.xoff || 0), z, r)];
-      const clave = L.tipo === "lat" ? `${L.c + 1}${L.lado} ${c.mov ? "→" + c.mov : "derecho"}${c.via != null ? " vía" + c.via : ""}` : `bahía ${L.c + 1}`;
+      const clave = L.tipo === "acc" ? `acceso s=${Math.round(ACCESOS[L.acc].s)} ${L.modo === "ent" ? "entra" : "sale"}` : L.tipo === "lat" ? `${L.c + 1}${L.lado} ${c.mov ? "→" + c.mov : "derecho"}${c.via != null ? " vía" + c.via : ""}` : `bahía ${L.c + 1}`;
       conteo[clave] = (conteo[clave] || 0) + 1; total++;
       let ok = calzada(w) < 12.8;
       if (!ok) for (const b of A) if (dPunto(w, b.pts) < (b.w || 6) / 2 + 0.3) { ok = true; break; }      // el centro del auto dentro de la calle (borde incluido, 0,3 m)
@@ -101,13 +103,26 @@ console.log("\nAutos laterales vistos (muestras 1 s, 3 escenarios):"); for (cons
 console.log(`autos fuera de toda calle dibujada: ${fuera} de ${total}`, JSON.stringify(fuera_));
 if (fuera) console.log("  ejemplos: " + ejemplos.join("\n            "));
 if (fuera > 0) fallos.push(`${fuera} muestras de autos (${(100 * fuera / total).toFixed(1)} %) fuera de toda calle dibujada; ejemplos: ${ejemplos.join("; ")}`);
+// 4b) accesos del lado este: la boca de cada acceso debe tener su rebaje de banqueta pavimentado, y su línea de alto debe caer sobre calle dibujada
+{
+  const sim = new Sim({ escenario: "semana", coordinar: true });
+  const bocas = A.filter(x => x.k === "boca");
+  for (const o of sim.acc) for (const [modo, L] of [["entra", o.ent], ["sale", o.sal]]) {
+    if (!L) continue;
+    const u = modo === "entra" ? L.stopU : (L.path.find(q => q[0] >= 13.4) || L.path[L.path.length - 1])[2], [x, z, r] = sim.pose(L, u, null), w = aMundo(x, z, r);
+    const conBoca = bocas.some(b => dPunto(w, b.pts) < b.w / 2 + 0.3), enCalle = A.some(b => b.k !== "boca" && dPunto(w, b.pts) < (b.w || 6) / 2 + 0.3);
+    if (!conBoca && !enCalle) fallos.push(`acceso s=${Math.round(o.a.s)} ${modo}: su línea de alto no cae sobre ninguna calle ni rebaje dibujado`);
+    if (!conBoca) fallos.push(`acceso s=${Math.round(o.a.s)} ${modo}: sin rebaje de banqueta pavimentado en la boca`);
+  }
+  console.log("\naccesos del lado este: " + sim.acc.length + " (con rebaje: " + sim.acc.filter(o => (o.ent || o.sal)).length + ")");
+}
 // 5) continuidad: recorre cada carril lateral y de bahía de 0,25 en 0,25 m con todas sus variantes (giro, rama de llegada, rama de salida); no debe haber saltos ni giros bruscos
 {
   const sim = new Sim({ escenario: "semana", coordinar: true, semilla: 20261214 });
   const { nVariantes } = await import("../src/lateral.js");
   let peorPaso = 0, peorGiro = 0, donde = "", dondeG = "", n = 0;
   for (const L of sim.lanes) {
-    if (L.tipo !== "lat" && L.tipo !== "izq") continue;
+    if (L.tipo !== "lat" && L.tipo !== "izq" && L.tipo !== "acc") continue;
     const l = L.tipo === "lat" ? LATERALES[L.idx] : null;
     const movs = L.movs ? Object.keys(L.movs) : [undefined], vias = l && nVariantes(l.c, l.lado) ? [...Array(nVariantes(l.c, l.lado)).keys()] : [null];
     for (const mov of movs) for (const via of vias) for (const r2 of [0.01, 0.51, 0.99]) for (const seq of L.tipo === "izq" ? [0, 1, 2, 3] : [0]) {
@@ -117,8 +132,8 @@ if (fuera > 0) fallos.push(`${fuera} muestras de autos (${(100 * fuera / total).
         const [x, z, r] = sim.pose(L, u, car), w = poseLateral(L, x, z, car) || [...aMundo(x, z, r)];
         if (prev) {
           const paso = dist(w, prev), dr = Math.abs(((w[2] - prev[2] + Math.PI * 3) % (2 * Math.PI)) - Math.PI);
-          if (paso > peorPaso) { peorPaso = paso; donde = `${L.tipo} c${L.c + 1}${L.lado || ""} ${mov || ""} via${via} u=${u}`; }
-          if (dr > peorGiro) { peorGiro = dr; dondeG = `${L.tipo} c${L.c + 1}${L.lado || ""} ${mov || ""} via${via} u=${u}`; }
+          if (paso > peorPaso) { peorPaso = paso; donde = `${L.tipo} ${L.tipo === "acc" ? "acceso " + Math.round(ACCESOS[L.acc].s) + " " + L.modo : "c" + (L.c + 1) + (L.lado || "")} ${mov || ""} via${via} u=${u}`; }
+          if (dr > peorGiro) { peorGiro = dr; dondeG = `${L.tipo} ${L.tipo === "acc" ? "acceso " + Math.round(ACCESOS[L.acc].s) + " " + L.modo : "c" + (L.c + 1) + (L.lado || "")} ${mov || ""} via${via} u=${u}`; }
         }
         prev = w; n++;
       }

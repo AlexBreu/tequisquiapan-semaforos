@@ -164,4 +164,27 @@ for (const d of [0, 1]) {
   const n = sim.lanes.filter(L => L.tipo === "lat" && L.c === 1 && L.lado === "W").length;
   ok(n === 1, `poniente de V. Carranza: un solo carril (${n})`);
 }
+// 11) accesos del lado este sin semáforo: los autos esperan hueco y se incorporan al carril exterior norte; otros salen girando a la derecha; mismas llegadas en referencia y propuesta
+{
+  const { ACCESOS } = await import("../src/sim.js");
+  ok(ACCESOS.length >= 8, `hay accesos del lado este con trazo de OSM (${ACCESOS.length})`);
+  const par = [true, false].map(prop => new Sim({ escenario: "semana", coordinar: prop, deteccion: prop, peaton: false, semilla: 20261214 }));
+  let nan = 0, exTray = 0, noNorte = 0, enMainFuera = 0;
+  for (let t = 0; t < 900; t += 0.5) for (const s of par) {
+    s.paso(0.5);
+    for (const L of s.lanes) if (L.tipo === "acc") for (const c of L.cars) { const q = s.pose(L, c.u, c); if (!q.every(Number.isFinite)) nan++; if (c.tray) exTray++; }
+    for (const c of s.main[0][1].cars) if (c.dAcc && c.lane !== s.main[0][1]) enMainFuera++;
+    for (const c of s.main[1][0].cars.concat(s.main[1][1].cars)) if (c.dAcc) noNorte++;     // nadie del acceso se incorpora hacia el sur
+  }
+  const [pro, ref] = par;
+  ok(nan === 0, "poses de los accesos finitas");
+  ok(pro.M.accIn > 30 && ref.M.accIn > 30, `entradas por los accesos en 15 min: propuesta ${pro.M.accIn}, referencia ${ref.M.accIn}`);
+  ok(pro.M.accOut > 15 && ref.M.accOut > 15, `salidas por los accesos en 15 min: propuesta ${pro.M.accOut}, referencia ${ref.M.accOut}`);
+  ok(noNorte === 0, "los autos de los accesos del este solo se incorporan hacia el norte");
+  ok(JSON.stringify(pro.accSeq) === JSON.stringify(ref.accSeq), "mismas llegadas por acceso en referencia y propuesta (el auto N es el mismo)");
+  ok(exTray === 0, "el auto que se sigue en «tu trayecto» nunca está en un acceso");
+  // los autos que salieron son los mismos en los dos lados: el sorteo depende del número de llegada y del acceso, no del tránsito
+  const sa = new Sim({ escenario: "semana" }), sb = new Sim({ escenario: "semana", coordinar: false });
+  const c1 = { seq: 12345, len: 4.5 }; ok(sa.decideSale(c1, sa.acc[0]) === sb.decideSale(c1, sb.acc[0]), "la decisión de salir es la misma en los dos lados");
+}
 process.exit(fallos ? 1 : 0);

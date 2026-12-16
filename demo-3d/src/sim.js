@@ -6,6 +6,7 @@
 // No es una microsimulación calibrada ni sustituye una medición en campo.
 import { PLANES } from "./plans.js";
 import { hayRama, largoEntrada, nVariantes } from "./lateral.js";
+import { GEO } from "./geo.js";
 
 export const S = [0, 322, 439, 659, 883, 1233];            // distancia de cada cruce al cruce 1, m (OSM)
 export const NOMBRES = ["Niños Héroes", "V. Carranza", "Juárez Pte.", "Lucio Blanco", "Á. Obregón", "Entronque QRO 200"];
@@ -71,6 +72,60 @@ function rutaGiro(xs, s0, m) {
   }
   return { pts, L: Lc, fin };
 }
+
+// ---- ACCESOS del lado este sin semáforo (calles y accesos de servicio de OSM que desembocan en la calzada norte; GEO.acc, generado por preparar_osm.py).
+// La calzada norte va separada por camellón: un auto del acceso solo puede incorporarse hacia el norte (derecha-adentro, al carril exterior) y uno que sale
+// de la carretera gira a la derecha (derecha-afuera). Cada auto de un acceso espera un hueco en el carril exterior (aceptación de hueco).
+// SUPUESTOS (no hay aforo): los volúmenes por acceso y que cada acceso con salida recibe tantos autos como los que entran (flujo neto casi igual).
+export const Q_ACC = { service: 20, residential: 40, unclassified: 40, tertiary: 60, living_street: 20 };   // veh/h de entrada entre semana, por acceso
+const XL = 8.25, XSTOP = 13.5;                     // carril exterior hacia el norte (= LANE_X[1]) y línea de alto
+function bez(P0, P1, P2, n = 16) {
+  const pts = []; let L = 0;
+  for (let j = 0; j <= n; j++) {
+    const t = j / n, a = (1 - t) * (1 - t), b = 2 * t * (1 - t), c = t * t, q = [a * P0[0] + b * P1[0] + c * P2[0], a * P0[1] + b * P1[1] + c * P2[1]];
+    if (j) L += Math.hypot(q[0] - pts[j - 1][0], q[1] - pts[j - 1][1]);
+    pts.push([q[0], q[1], L]);
+  }
+  return pts;
+}
+function acumula(pts) { let L = 0; return pts.map((q, i) => { if (i) L += Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]); return [q[0], q[1], L]; }); }
+function dedup(pts) { const o = [pts[0]]; for (const q of pts.slice(1)) if (Math.hypot(q[0] - o[o.length - 1][0], q[1] - o[o.length - 1][1]) > 0.05) o.push(q); return o; }
+// suaviza las esquinas de la polilínea (corte de esquinas de Chaikin; conserva el primer y el último punto): un auto no da una esquina de 80° en seco
+function chaikin(pts, it = 2) {
+  for (let k = 0; k < it && pts.length > 2; k++) {
+    const o = [pts[0]];
+    for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1]; o.push([0.75 * a[0] + 0.25 * b[0], 0.75 * a[1] + 0.25 * b[1]], [0.25 * a[0] + 0.75 * b[0], 0.25 * a[1] + 0.75 * b[1]]); }
+    o.push(pts[pts.length - 1]); pts = o;
+  }
+  return pts;
+}
+export const ACCESOS = (GEO.acc || []).filter(a => a.s > DOM0 + 25 && a.s < DOM1 - 25).map((a, id) => {
+  const r = { id, s: a.s, k: a.k, w: a.w, q: Q_ACC[a.k] ?? 20 };
+  const unit = (p, q) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[0] - p[0]) / d, (q[1] - p[1]) / d]; };
+  // solo hay entrada/salida si la calle llega a la carretera con un ángulo que un auto puede tomar con un giro a la derecha de a lo más ~130° (una calle casi paralela y en sentido contrario exigiría una vuelta en U)
+  const calleEnt = a.ent && a.ent.length >= 2 ? chaikin(dedup(a.ent.slice().reverse())) : null, calleSal = a.sal && a.sal.length >= 2 ? chaikin(dedup(a.sal)) : null;
+  const tgE = calleEnt && calleEnt.length >= 2 ? unit(calleEnt[calleEnt.length - 2], calleEnt[calleEnt.length - 1]) : null, tgS = calleSal && calleSal.length >= 2 ? unit(calleSal[0], calleSal[1]) : null;
+  if (tgE && tgE[0] < -0.25 && tgE[1] >= -0.64) {
+    // de la calle hacia la carretera: la polilínea de OSM invertida (llega a la línea de alto) + giro a la derecha hacia el norte
+    const calle = calleEnt, P0 = calle[calle.length - 1], tg = tgE;
+    let P1 = [XL, P0[1]];
+    { const k = (XL - P0[0]) / tg[0]; P1 = [XL, P0[1] + tg[1] * k]; }
+    const P2 = [XL, P1[1] + Math.max(6, Math.hypot(P1[0] - P0[0], P1[1] - P0[1]))];
+    const g = bez(P0, P1, P2), todo = acumula(dedup([...calle, ...g.map(q => [q[0], q[1]])]));
+    r.ent = { path: todo, len: todo[todo.length - 1][2], stopU: acumula(calle)[calle.length - 1][2], sMerge: P2[1], sStop: P0[1] };
+  }
+  if (tgS && tgS[0] > 0.25 && tgS[1] >= -0.64) {
+    // de la carretera hacia la calle: se sale del carril exterior con un giro a la derecha y se sigue por la polilínea de OSM
+    const calle = calleSal, P2 = calle[0], tg = tgS;
+    let P1 = [XL, P2[1] - 6];
+    { const k = (XL - P2[0]) / tg[0]; P1 = [XL, P2[1] + tg[1] * k]; }
+    const P0 = [XL, P1[1] - Math.max(6, Math.hypot(P2[0] - P1[0], P2[1] - P1[1]))];
+    const g = bez(P0, P1, P2), todo = acumula(dedup([...g.map(q => [q[0], q[1]]), ...calle]));
+    r.sal = { path: todo, len: todo[todo.length - 1][2], sInicio: P0[1] };
+  }
+  return r;
+}).filter(r => r.ent || r.sal);
+ACCESOS.forEach((r, i) => { r.id = i; });
 
 export function rng32(seed) {
   let a = seed >>> 0;
@@ -301,6 +356,8 @@ export class Sim {
     this.pend = [[], []];
     this.latNext = LATERALES.map(() => 0);
     this.latSeq = LATERALES.map(() => 0); this.latPend = LATERALES.map(() => []);      // llegadas laterales: número de llegada y cola de las que no caben todavía
+    this.rngAcc = ACCESOS.map((_, i) => rng32(this.opts.semilla + 700 + i)); this.accSeq = ACCESOS.map(() => 0); this.accPend = ACCESOS.map(() => []);
+    this.accNext = ACCESOS.map((a, i) => a.ent ? this.expoAcc(i) : Infinity);
     for (let d = 0; d < 2; d++) this.nextArr[d] = this.expo(d, this.qDir(d));
     this.latNext = LATERALES.map((l, i) => this.expo(i + 2, this.qLat(i)));
     this.ambs = []; this.peds = []; this.pedNext = [0, 0, 0, 0, 0, 0];
@@ -339,6 +396,8 @@ export class Sim {
     const r = stream < 2 ? this.rngA[stream] : this.rngL[stream - 2];
     return this.t - Math.log(1 - r()) / Math.max(q / 3600, 1e-6);
   }
+  qAcc(i) { return ACCESOS[i].q * (this.esc.qLat / 250); }      // SUPUESTO: crece con el escenario igual que las calles laterales
+  expoAcc(i) { return this.t - Math.log(1 - this.rngAcc[i]()) / Math.max(this.qAcc(i) / 3600, 1e-6); }
   expoPed(i) {
     const lam = this.lamPed(i) / 3600;
     return this.t - Math.log(1 - this.rngP()) / Math.max(lam, 1e-6);
@@ -386,6 +445,13 @@ export class Sim {
       const uStart = d === 0 ? (sStop - POCKET_LEN) - DOM0 : DOM1 - (sStop + POCKET_LEN);   // dónde empieza la bahía en el carril interior
       this.main[d][0].bays.push({ c: i, uStart, lane: L });
     }
+    // accesos del lado este sin semáforo: un carril de entrada (con giro e incorporación al carril exterior norte) y uno de salida
+    this.acc = ACCESOS.map(a => {
+      const o = { a, ent: null, sal: null };
+      if (a.ent) { o.ent = { tipo: "acc", modo: "ent", acc: a.id, k: 0, path: a.ent.path, len: a.ent.len, cars: [], stops: [], stopU: a.ent.stopU, uM: a.ent.sMerge - DOM0 }; this.lanes.push(o.ent); }
+      if (a.sal) { o.sal = { tipo: "acc", modo: "sal", acc: a.id, k: 0, path: a.sal.path, len: a.sal.len, cars: [], stops: [], uEx: a.sal.sInicio - DOM0 }; this.lanes.push(o.sal); }
+      return o;
+    });
     // laterales
     this.lat = LATERALES.map((l, idx) => {
       const ls = [];
@@ -414,6 +480,14 @@ export class Sim {
       const s = L.dir === 0 ? DOM0 + u : DOM1 - u;
       const x = (L.dir === 0 ? 1 : -1) * LANE_X[L.k];
       return [x, -s, L.dir === 0 ? 0 : Math.PI];
+    }
+    if (L.tipo === "acc") {
+      const pts = L.path;
+      if (u <= 0) { const q = pts[0], r = pts[1]; return [q[0], -q[1], Math.atan2(-(r[0] - q[0]), r[1] - q[1])]; }
+      if (u >= L.len) { const q = pts[pts.length - 1], r = pts[pts.length - 2]; return [q[0], -q[1], Math.atan2(-(q[0] - r[0]), q[1] - r[1])]; }
+      let k = 1; while (k < pts.length - 1 && pts[k][2] < u) k++;
+      const p0 = pts[k - 1], p1 = pts[k], f = (u - p0[2]) / Math.max(p1[2] - p0[2], 1e-6);
+      return [p0[0] + f * (p1[0] - p0[0]), -(p0[1] + f * (p1[1] - p0[1])), Math.atan2(-(p1[0] - p0[0]), p1[1] - p0[1])];
     }
     if (L.tipo === "izq") {
       const tr = L.tr, sg = tr.sg;
@@ -501,11 +575,56 @@ export class Sim {
       }
     });
   }
+  spawnAcc() {
+    ACCESOS.forEach((a, i) => {
+      if (!a.ent) return;
+      // llegadas por número (como las laterales): el largo, color y velocidad salen del número de llegada, así el auto N es el mismo en la referencia y en la propuesta
+      while (this.t >= this.accNext[i]) {
+        const seq = this.accSeq[i]++, rr = rng32((((this.opts.semilla | 0) + 1) * 2654435761 + (i + 61) * 40503 + seq * 2246822519) >>> 0);
+        if (this.accPend[i].length < 8) this.accPend[i].push({ len: rr() < 0.04 ? 9.0 : 4.5, col: Math.floor(rr() * 7), v0: 8 * (0.9 + 0.2 * rr()), t: this.t });
+        this.accNext[i] = this.expoAcc(i);
+      }
+      const L = this.acc[i].ent;
+      while (this.accPend[i].length) {
+        const lead = L.cars[L.cars.length - 1];
+        if (lead && lead.u - lead.len <= 10) break;
+        const q = this.accPend[i].shift();
+        L.cars.push({ id: this.id++, u: 0, v: 4, len: q.len, v0: q.v0, col: q.col, tipo: "car", t0: q.t, paradas: 0, parado: false, desv: 0, lane: L, dAcc: true, noGira: true, pasa: false });
+      }
+    });
+  }
+  // ¿cabe un auto en el carril exterior norte frente al acceso? (aceptación de hueco; si lleva más de 12 s esperando, acepta un hueco más corto)
+  huecoAcc(L, c) {
+    const M = this.main[0][1], uM = L.uM - 6;
+    let lead = null, fol = null;
+    for (const q of M.cars) { if (q.u > uM) lead = q; else { fol = q; break; } }
+    const relaja = (c.espera || 0) > 12;
+    const gL = lead ? lead.u - lead.len - (uM + 2.3) : 1e9;
+    const gF = fol ? (uM - 2.3) - (fol.u + (relaja ? fol.v * 1.5 : fol.v * 4.0)) : 1e9;
+    return gL >= (relaja ? 5 : 8) && gF >= (relaja ? 5 + 0.5 * (fol ? fol.v : 0) : 7);
+  }
+  fusionAcc(L, c) {
+    const M = this.main[0][1];
+    let i = 0; while (i < M.cars.length && M.cars[i].u > L.uM) i++;
+    const lead = i > 0 ? M.cars[i - 1] : null, fol = M.cars[i];
+    if ((fol && fol.u > L.uM - c.len - 1.0) || (lead && lead.u - lead.len < L.uM + 1.0)) { c.u = L.len - 0.01; c.v = 0; return false; }      // no cabe todavía: espera al final del giro
+    c.u = L.uM; c.xoff = 0; c.t0 = this.t; c.pasa = true;
+    M.cars.splice(i, 0, c);
+    this.M.accIn = (this.M.accIn || 0) + 1;
+    return true;
+  }
+  // el auto N del carril exterior norte sale (gira a la derecha) por el acceso a si su sorteo, fijo por número, cae por debajo de la fracción de salida
+  decideSale(c, a) {
+    const rr = rng32((((this.opts.semilla | 0) + 1) * 2654435761 + (a.a.id + 91) * 40503 + c.seq * 2246822519) >>> 0);
+    return rr() < this.qAcc(a.a.id) / (0.5 * this.qDir(0));
+  }
   // aceleración del modelo IDM con obstáculos (líder, semáforo, peatón)
   acel(L, c, lead) {
     const A = 1.5, B = 2.5, T = 1.4, S0 = 2.0, v0 = c.v0;
     let gap = 1e9, vl = c.v;
     if (lead) { gap = lead.u - lead.len - c.u; vl = lead.v; }
+    // acceso sin semáforo: el auto se detiene en la línea de alto hasta que haya hueco en el carril exterior
+    if (L.tipo === "acc" && L.modo === "ent" && !c.pasa) { const d = L.stopU - c.u; if (d > -0.5 && d < gap) { gap = Math.max(d, 0.1); vl = 0; } }
     // semáforos por delante
     for (const st of L.stops) {
       if (st.u < c.u + 0.01) continue;
@@ -527,15 +646,21 @@ export class Sim {
   }
   moverCarril(L, dt) {
     const cars = L.cars;
-    let pasan = null;
+    let pasan = null, salen = null;
     for (let n = 0; n < cars.length; n++) {
       const c = cars[n], lead = n > 0 ? cars[n - 1] : null;
+      if (L.tipo === "acc" && L.modo === "ent" && !c.pasa && L.stopU - c.u < 4) { c.espera = (c.espera || 0) + dt; if (this.huecoAcc(L, c)) c.pasa = true; }
       const a = this.acel(L, c, lead);
       c.acc = a;
       c.v = Math.max(0, c.v + a * dt);
       c.u += c.v * dt;
       if (c.v < 0.5) { if (!c.parado) { c.parado = true; c.paradas++; } } else if (c.v > 2.5) c.parado = false;
       if (c.xoff) { c.xoff *= Math.pow(0.5, dt / 0.55); if (Math.abs(c.xoff) < 0.01) c.xoff = 0; }
+      // sale por un acceso de la derecha (solo desde el carril exterior norte; el auto que se sigue en «tu trayecto» no sale)
+      if (L.tipo === "main" && L.dir === 0 && L.k === 1 && c.seq !== undefined && !c.noGira && !c.tray && c.len < 6) for (const a of this.acc) {
+        if (!a.sal) continue;
+        if (c.u >= a.sal.uEx && c.u < a.sal.uEx + 14 && !(c.exDec && c.exDec[a.a.id])) { (c.exDec = c.exDec || {})[a.a.id] = true; if (this.decideSale(c, a)) (salen = salen || []).push([c, a]); }
+      }
       // el que va a girar a la izquierda se pasa a la bahía al llegar a su inicio
       if (L.bays && L.bays.length && c.len < 6 && c.tipo === "car" && !c.noGira) for (const b of L.bays) {
         if (c.u >= b.uStart && c.u < b.uStart + 12 && !(c.dec && c.dec[b.c])) {
@@ -553,10 +678,16 @@ export class Sim {
       b.lane.cars.push(c);
       this.M.izq++;
     }
+    if (salen) for (const [c, a] of salen) {
+      cars.splice(cars.indexOf(c), 1);
+      c.u = Math.max(0, c.u - a.sal.uEx); c.lane = a.sal; c.dAcc = true; c.pasa = true;
+      let i = 0; while (i < a.sal.cars.length && a.sal.cars[i].u > c.u) i++;
+      a.sal.cars.splice(i, 0, c);
+      this.M.accOut = (this.M.accOut || 0) + 1;
+    }
     // salida
     while (cars.length && cars[0].u > L.len) {
-      const c = cars.shift();
-      this.salida(L, c);
+      if (L.tipo === "acc" && L.modo === "ent") { if (!this.fusionAcc(L, cars[0])) break; cars.shift(); } else this.salida(L, cars.shift());
     }
   }
   // el auto N del sentido d, dentro de «adelante» llegadas, es el que se sigue en el modo «tu trayecto»
@@ -564,7 +695,8 @@ export class Sim {
   salida(L, c) {
     if (L.tipo === "main") c.fin = this.t;
     const T = this.t - c.t0;
-    if (L.tipo === "izq") return;
+    if (L.tipo === "izq" || L.tipo === "acc") return;
+    if (c.dAcc) return;                // los autos que entraron por un acceso no cuentan en las demoras del recorrido completo
     if (L.tipo === "main") {
       const demora = Math.max(0, T - (L.len - 0) / c.v0);
       this.M.demora.push(demora); this.M.paradas.push(c.paradas); this.M.sinParar.push(c.paradas === 0 ? 1 : 0);
@@ -747,7 +879,7 @@ export class Sim {
   // ---------------------------------------------------------------- paso principal
   paso(dt) {
     this.t += dt;
-    this.spawnMain();
+    this.spawnMain(); this.spawnAcc();
     // reloj maestro: el controlador del cruce 3 difunde la hora común al inicio de cada ciclo
     const cyc = Math.floor(this.t / this.plan.C);
     if (cyc !== this.cicloN) {
