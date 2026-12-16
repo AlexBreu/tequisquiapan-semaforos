@@ -13,5 +13,5 @@ if [ -n "$WRAP" ]; then
   PAG="$AQUI/_preview/w.html"
 fi
 "/mnt/c/Program Files/Google/Chrome/Application/chrome.exe" --headless=new --use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist --enable-webgl \
-  --hide-scrollbars --force-device-scale-factor=1 --window-size=$W,$H --virtual-time-budget=$MS \
+  --hide-scrollbars --force-device-scale-factor=${DSF:-1} --window-size=$W,$H --virtual-time-budget=$MS \
   --screenshot="$(wslpath -w "$OUT")" "file://$(wslpath -w "$PAG" | sed 's|\\|/|g')" 2>&1 | grep -v -i "dbus\|gpu_\|ERROR:\|fontconfig" | head -5

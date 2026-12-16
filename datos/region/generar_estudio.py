@@ -18,6 +18,7 @@ def f(n, d=0):
 g = cob["global"]; cl = cob["por_clase"]
 sv = cob["variantes_sidewalk_cycleway"]
 dest = an["destinos"]
+loc = cob["locales"]
 ciclo, banq, cal, sent, car, red = an["ciclo"], an["banquetas"], an["calmado"], an["sentidos"], an["carretera"], an["red"]
 rl = ru["lugares"]; rk = ru["recta_km"]
 
@@ -27,9 +28,9 @@ MD = f"""# Tequisquiapan en grande: corredor y red de calles (datos duros)
 
 ## 1. Qué es y qué no es
 
-Este capítulo acompaña a la maqueta [Tequisquiapan en grande](index.html). Reúne dos cosas:
+Este capítulo acompaña a la maqueta [Tequisquiapan en grande](https://alexbreu.github.io/tequisquiapan-semaforos/region/). Reúne dos cosas:
 
-- **El corredor completo, solo dibujo:** la carretera MEX 120 desde San Nicolás, por Tequisquiapan, hasta Ezequiel Montes. No hay simulación de tránsito en este tramo; los 6 semáforos con simulación están en la [maqueta de semáforos](../demo-3d/) y en el [estudio](../estudio/).
+- **El corredor completo, solo dibujo:** la carretera MEX 120 desde San Nicolás, por Tequisquiapan, hasta Ezequiel Montes. No hay simulación de tránsito en este tramo; los 6 semáforos con simulación están en la [maqueta de semáforos](https://alexbreu.github.io/tequisquiapan-semaforos/demo-3d/) y en el [estudio](https://alexbreu.github.io/tequisquiapan-semaforos/estudio/).
 - **Un análisis de todas las calles del pueblo** hecho con OpenStreetMap, y varias **propuestas conceptuales** (ciclovías candidatas, banquetas y cruces a atender, calmado de tránsito).
 
 **No contiene aforos ni orígenes y destinos, ni anchos de calle medidos.** Por eso no afirma un «flujo perfecto» ni dice dónde cabe una ciclovía o una banqueta más ancha. Lo que sí hace es ordenar lo que se sabe y señalar qué hay que medir primero.
@@ -59,7 +60,9 @@ Distancias en orden de magnitud: San Nicolás queda a unos **7 km** del centro d
 
 ## 4. Qué dicen las etiquetas de OSM sobre las calles del pueblo (MEDIDO)
 
-Recorte de {f(cob["radio_m"] / 1000, 1)} km alrededor del centro: {f(cob["n_tramos"])} tramos y {f(cob["km_total"])} km de vías (todas las clases, incluidos caminos y andadores).
+Recorte de {f(cob["radio_m"] / 1000, 1)} km alrededor del centro: {f(cob["n_tramos"])} tramos y {f(cob["km_total"])} km de vías (todas las clases, incluidos caminos y andadores). Las longitudes se recortan por segmento: solo cuenta lo que cae dentro del radio.
+
+**Lo que importa para ciclovías y banquetas son las calles locales** (residential, unclassified, living_street: {f(loc["km"], 1)} km, {f(loc["n"])} tramos): solo el **{f(loc["width"], 1)} %** de su longitud trae ancho, {f(loc["lanes"], 1)} % carriles, {f(loc["maxspeed"], 1)} % velocidad máxima y {f(loc["surface"], 1)} % superficie. En el total de vías el ancho llega a {f(g["width"]["pct_long"], 1)} %, pero casi todo es carretera y caminos.
 
 | Etiqueta | Tramos con ella | % de la longitud |
 |---|---|---|
@@ -80,15 +83,15 @@ Cobertura de ancho y velocidad por clase de vía (% de la longitud de la clase):
 |---|---|---|---|
 """ + "\n".join(f"| {k} | {f(v['km'], 1)} | {f(v['width'])} % | {f(v['maxspeed'])} % |" for k, v in sorted(cl.items(), key=lambda kv: -kv[1]["km"]) if v["km"] >= 1) + f"""
 
-**Consecuencia:** las calles locales (residenciales y sin clasificar) casi no traen ancho. Sin ancho no se puede decir dónde cabe una ciclovía confinada, una banqueta más ancha o un carril de estacionamiento que quitar. Los corredores propuestos se eligen por **continuidad y destinos** y quedan marcados **«requiere levantamiento de anchos»**. En OSM hay {f(cob["footway_pedestrian_n"])} tramos peatonales mapeados ({f(cob["footway_pedestrian_km"], 1)} km), y solo {f(an["banquetas"]["cruces_mapeados_osm"])} pasos peatonales y {f(an["banquetas"]["semaforos_mapeados_osm"])} semáforos como nodos.
+**Consecuencia:** las calles locales casi no traen ancho. Sin ancho no se puede decir dónde cabe una ciclovía confinada, una banqueta más ancha o un carril de estacionamiento que quitar. Los corredores propuestos se eligen por **continuidad y destinos** y quedan marcados **«requiere levantamiento de anchos»**. En OSM hay {f(cob["footway_pedestrian_n"])} tramos peatonales mapeados ({f(cob["footway_pedestrian_km"], 1)} km), y solo {f(an["banquetas"]["cruces_mapeados_osm"])} pasos peatonales y {f(an["banquetas"]["semaforos_mapeados_osm"])} semáforos como nodos.
 
 ## 5. Estructura de la red (MEDIDO)
 
 - Red para autos (primaria a residencial, sin servicio ni caminos) dentro de {f(an["radio_analisis_m"] / 1000, 1)} km: {f(red["km_motorizada_recorte"])} km, {f(red["aristas"])} tramos entre intersecciones.
 - **Conectividad:** {f(red["pct_componente_principal"])} % forma una sola red; islas desconectadas dentro del análisis: {f(red["islas_en_analisis"])}.
-- **Callejones sin salida:** {f(an["sin_salida"]["n"])} extremos de calle local (largo medio del último tramo: {f(an["sin_salida"]["km_medio"])} m). Pueden ser cierres reales o huecos de mapeo; no se separan sin recorrerlos.
-- **Sentidos únicos:** {f(sent["km_oneway_yes"], 1)} km con `oneway=yes`. {f(sent["n_sin_par"])} tramos ({f(sent["km_sin_par_cercano"], 1)} km) no tienen otra calle de sentido contrario a menos de 130 m: par roto o mapeo incompleto, a revisar en campo. **No se propone invertir ninguna calle**: harían falta aforos.
-- **Carretera:** la MEX 120 pasa a {f(car["distancia_centro_a_mex120_m"])} m del centro, tiene {f(car["mex120_km_en_recorte"], 1)} km dentro del recorte y {f(car["calles_que_desembocan_en_mex120"])} calles desembocan en ella; la QRO 200 suma {f(car["qro200_km_en_recorte"], 1)} km.
+- **Callejones sin salida:** {f(an["sin_salida"]["n"])} extremos de calle local que no conectan con otra calle para autos en OSM (largo medio del último tramo: {f(an["sin_salida"]["km_medio"])} m). No cuenta caminos, andadores ni accesos de servicio. De ellos, {f(an["sin_salida"]["a_menos_de_12m_de_otra_calle"])} quedan a menos de 12 m de otra calle sin tocarla (probable hueco de mapeo); el resto pueden ser cierres reales. La conectividad se calcula por coordenadas compartidas, así que una calle que cruza a otra sin nodo común no se toma por conectada.
+- **Sentidos únicos:** {f(sent["km_oneway_yes"], 1)} km con `oneway=yes` (sin contar las vías primarias ni los enlaces; recortado por segmento). {f(sent["n_sin_par"])} tramos ({f(sent["km_sin_par_cercano"], 1)} km) no tienen otra calle de sentido contrario a menos de 130 m: par roto o mapeo incompleto, a revisar en campo. **No se propone invertir ninguna calle**: harían falta aforos.
+- **Carretera:** la MEX 120 pasa a {f(car["distancia_centro_a_mex120_m"])} m del centro. Dentro del recorte tiene unos {f(car["mex120_km_eje_aprox_en_recorte"], 1)} km de eje ({f(car["mex120_km_suma_de_calzadas_en_recorte"], 1)} km sumando sus dos calzadas) y {f(car["cruces_con_calles_sin_servicio"])} cruces con calles (residenciales, sin clasificar, terciarias y secundarias; **sin contar accesos de servicio**; las dos calzadas de un mismo cruce se cuentan una vez). La QRO 200 suma {f(car["qro200_km_en_recorte"], 1)} km.
 - **Destinos en OSM** ({f(sum(dest.values()))}): """ + ", ".join(f"{v} {k}" for k, v in dest.items()) + f""". La lista es incompleta.
 
 ## 6. Señal: centralidad de la red (SEÑAL, no aforo)
@@ -99,7 +102,7 @@ Se calculó cuántos de los caminos más cortos entre puntos de la red pasan por
 
 ### 7.1 Ciclovías candidatas
 - **Método:** caminos más cortos entre escuelas, salud, mercados, terminal, plaza, parques, hoteles y deportivos, con costo 1 en calles locales, 1,9 en terciarias y 6–8 en vías secundarias y primarias (se evitan, pero se pueden cruzar), y penalización a caminos de tierra. Cada destino se une al centro y a sus 2 vecinos más cercanos por la red.
-- **Resultado:** {f(ciclo["km_candidata"], 1)} km candidatos, de los cuales {f(ciclo["km_troncal_uso_ge_4"], 1)} km sirven a 4 o más trayectos (troncales) y {f(ciclo["km_en_via_terciaria_o_mayor"], 1)} km van por vía terciaria o mayor (requieren separación física o ruta alterna).
+- **Resultado:** {f(ciclo["km_candidata"], 1)} km candidatos, de los cuales {f(ciclo["km_troncal_uso_ge_4"], 1)} km sirven a 4 o más trayectos (troncales). {f(ciclo["km_en_via_terciaria_o_mayor"], 1)} km van por vía terciaria o mayor (requieren separación física o ruta alterna), y de ellos {f(ciclo["km_en_secundaria_o_primaria"], 1)} km por vías secundarias o primarias, a las que el trazo solo recurre para cruzar.
 - **Límite principal:** solo el {f(ciclo["pct_con_ancho"])} % del trazo tiene ancho en OSM. **Requiere levantamiento de anchos** y de pendientes antes de hablar de tipo de ciclovía (carril confinado, ciclocalle, vía compartida).
 
 ### 7.2 Banquetas y cruces
@@ -108,17 +111,20 @@ Se calculó cuántos de los caminos más cortos entre puntos de la red pasan por
 - **Límite:** al no existir etiquetas de banqueta, **el déficit real no se puede medir** con estos datos; esta capa solo prioriza dónde levantarlo. Que un cruce no aparezca como «paso peatonal» en OSM no prueba que no exista.
 
 ### 7.3 Calmado de tránsito
-- **Criterio:** calles locales a ≤150 m de escuelas, salud y mercados, o a ≤350 m de la plaza: {f(cal["km_calles_locales_en_zona"], 1)} km candidatos a 30 km/h con medidas físicas.
-- **Norma verificada en este proyecto:** LGMSV art. 49-III: 30 km/h en entorno escolar en vías primarias; 20 km/h en hospitales. Para calles locales la cifra de 30 km/h es **propuesta**; hoy OSM trae {f(cal["tramos_con_maxspeed_30_o_menos"])} tramos con `maxspeed` ≤ 30.
+- **Criterio:** calles locales a ≤150 m de escuelas, salud y mercados, o a ≤350 m de la plaza: {f(cal["km_calles_locales_en_zona"], 1)} km. Los radios son criterio mío, no norma.
+- **La ley ya fija las velocidades.** LGMSV art. 49-III (texto leído en el PDF del DOF, ref. 29-dic-2023): inciso a) 20 km/h en zonas de hospitales, asilos, albergues y casas hogar; b) 20 km/h en zonas y entornos escolares en vías secundarias y calles terciarias (hasta 30 km/h en vías primarias y carreteras); c) **30 km/h en calles secundarias y calles terciarias**; d) 50 km/h en avenidas primarias sin acceso controlado. Art. 35-VI (pacificación): el diseño geométrico debe considerar una velocidad de diseño de **30 km/h máxima** para calles secundarias y terciarias, y enumera medidas físicas (ampliar banquetas, reducir secciones de carril, mobiliario, pavimentos especiales, desviar el eje de la trayectoria, dispositivos de reducción de velocidad).
+- **Supuesto de interpretación:** la ley no define en su texto qué es una calle «secundaria» o «terciaria». Aquí se asume que las calles locales (OSM `residential`, `unclassified`) son las «terciarias». Hay que confirmarlo con el reglamento o la clasificación vial local.
+- **Qué muestra la capa:** dónde esos 30 y 20 km/h tendrían que verse con diseño, no solo con letreros. Hoy OSM trae {f(cal["tramos_con_maxspeed_30_o_menos"])} tramos con `maxspeed` ≤ 30.
+- **Contraste:** el Reglamento de Tequisquiapan (art. 48) fija 80 km/h en vías primarias y 60 en secundarias cuando no hay señal, y la LGMSV 49-III fija 50 y 30 km/h. Tampoco se resuelve aquí.
 
 ### 7.4 La carretera dentro del pueblo
 LGMSV art. 37: la vía federal o estatal que entra a zona urbana «deberá adaptar su vocación, velocidad y diseño» a quienes ahí habitan. La coordinación de los 6 semáforos es una pieza de esa adaptación; el estudio principal calcula esa parte.
 
-## 8. Normas usadas (verificadas en [datos/03-leyes-normas.md](../datos/03-leyes-normas.md))
+## 8. Normas usadas (leídas en el texto de la ley; ver también [datos/03-leyes-normas.md](https://github.com/AlexBreu/tequisquiapan-semaforos/blob/main/datos/03-leyes-normas.md))
 
-- LGMSV (DOF 17-may-2022; ref. 29-dic-2023): art. 6 (jerarquía: peatones, ciclistas, transporte público, mercancías, particulares), 35-V (intersecciones seguras «especialmente» para peatones), 37 (vía federal o estatal en zona urbana), 49-III (velocidades).
+- LGMSV (DOF 17-may-2022; ref. 29-dic-2023): art. 6 (jerarquía: peatones, ciclistas, transporte público, mercancías, particulares), 35-V (intersecciones seguras «especialmente» para peatones), 35-VI (pacificación: velocidad de diseño de 30 km/h máx. en calles secundarias y terciarias), 37 (vía federal o estatal en zona urbana), 49-III (velocidades, ver 7.3).
 - **No verificadas aquí y por eso no citadas:** manuales de diseño de ciclovías y banquetas (por ejemplo, anchos mínimos o tipo de infraestructura según velocidad y volumen). Antes de diseñar hay que buscarlas y leerlas.
-- Contraste ya señalado en el estudio: el Reglamento de Tequisquiapan (art. 48) fija 80 km/h en vías primarias y 60 en secundarias cuando no hay señal, y la LGMSV (49-III) 50 km/h en avenidas primarias.
+- **Nota para el estudio principal:** su resumen del art. 49-III menciona 30 km/h en entorno escolar de vías primarias y 20 km/h en hospitales, pero el texto completo del inciso b) fija 20 km/h en entornos escolares de vías secundarias y calles terciarias, y el inciso c) 30 km/h en calles secundarias y terciarias. Conviene actualizar ese resumen.
 
 ## 9. Limitaciones
 
@@ -158,7 +164,7 @@ def inline(t):
     t = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", t)
     t = re.sub(r"(?<![\*\w])\*(?!\s)(.+?)(?<!\s)\*(?![\*\w])", r"<i>\1</i>", t)
     t = re.sub(r"`(.+?)`", r"<code>\1</code>", t)
-    t = re.sub(r"\[(.+?)\]\((.+?)\)", lambda m: f'<a href="{m.group(2).replace("../datos/03-leyes-normas.md", "https://github.com/AlexBreu/tequisquiapan-semaforos/blob/main/datos/03-leyes-normas.md")}">{m.group(1)}</a>', t)
+    t = re.sub(r"\[(.+?)\]\((.+?)\)", lambda m: f'<a href="{m.group(2).replace("https://alexbreu.github.io/tequisquiapan-semaforos/region/", "index.html").replace("https://alexbreu.github.io/tequisquiapan-semaforos/", "../")}">{m.group(1)}</a>', t)
     return t
 out, lines, i = [], MD.split("\n"), 0
 while i < len(lines):

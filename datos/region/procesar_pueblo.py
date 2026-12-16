@@ -34,6 +34,15 @@ def dist(a, b):
 def largo(pts):
     return sum(dist(a, b) for a, b in zip(pts, pts[1:]))
 
+def largo_en(pts, R):
+    """Largo de los segmentos cuyo punto medio cae a <= R del centro (recorte por segmento, no por vía completa)."""
+    t = 0.0
+    for a, b in zip(pts, pts[1:]):
+        m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+        if math.hypot(m[0], m[1]) <= R:
+            t += dist(a, b)
+    return t
+
 def dp(pts, tol):
     """Douglas-Peucker."""
     if len(pts) < 3:
@@ -72,28 +81,32 @@ for w in vias:
     keys = [clave(p) for p in w["geometry"]]
     W.append({"id": w["id"], "hw": t["highway"], "t": t, "pts": pts, "keys": keys,
               "L": largo(pts), "c": min(dist(p, (0, 0)) for p in pts)})
+    W[-1]["Lc"] = largo_en(pts, R_PUEBLO)      # largo dentro del recorte de la maqueta
+    W[-1]["La"] = largo_en(pts, R_ANALISIS)    # largo dentro del radio de análisis
 
 # ------------------------------------------------------------------ 1) cobertura de etiquetas (TODO el recorte del pueblo)
-dentro = [w for w in W if w["c"] <= R_PUEBLO]
+dentro = [w for w in W if w["Lc"] > 1]
 def cobertura(lista, etiq):
-    tot = sum(w["L"] for w in lista)
+    tot = sum(w["Lc"] for w in lista) or 1
     out = {}
     for k in etiq:
         con = [w for w in lista if k in w["t"]]
         out[k] = {"tramos": len(con), "pct_tramos": round(100 * len(con) / max(1, len(lista)), 1),
-                  "km": round(sum(w["L"] for w in con) / 1000, 1), "pct_long": round(100 * sum(w["L"] for w in con) / tot, 1)}
+                  "km": round(sum(w["Lc"] for w in con) / 1000, 1), "pct_long": round(100 * sum(w["Lc"] for w in con) / tot, 1)}
     return out
 ETIQ = ["name", "width", "lanes", "oneway", "sidewalk", "cycleway", "surface", "maxspeed", "lit", "bridge"]
-cov = {"radio_m": R_PUEBLO, "n_tramos": len(dentro), "km_total": round(sum(w["L"] for w in dentro) / 1000, 1),
+cov = {"radio_m": R_PUEBLO, "n_tramos": len(dentro), "km_total": round(sum(w["Lc"] for w in dentro) / 1000, 1),
        "por_clase": {}, "global": cobertura(dentro, ETIQ)}
 for hw in sorted({w["hw"] for w in dentro}):
     lst = [w for w in dentro if w["hw"] == hw]
-    cov["por_clase"][hw] = {"n": len(lst), "km": round(sum(w["L"] for w in lst) / 1000, 1),
+    cov["por_clase"][hw] = {"n": len(lst), "km": round(sum(w["Lc"] for w in lst) / 1000, 1),
                             **{k: v["pct_long"] for k, v in cobertura(lst, ["width", "lanes", "surface", "maxspeed", "oneway"]).items()}}
 _v = [w for w in dentro if any(k.startswith("sidewalk") or k.startswith("cycleway") for k in w["t"])]
-cov["variantes_sidewalk_cycleway"] = {"tramos": len(_v), "km": round(sum(w["L"] for w in _v) / 1000, 2), "claves": sorted({k for w in _v for k in w["t"] if k.startswith(("sidewalk", "cycleway"))}), "pct_long": round(100 * sum(w["L"] for w in _v) / sum(w["L"] for w in dentro), 2)}
+cov["variantes_sidewalk_cycleway"] = {"tramos": len(_v), "km": round(sum(w["Lc"] for w in _v) / 1000, 2), "claves": sorted({k for w in _v for k in w["t"] if k.startswith(("sidewalk", "cycleway"))}), "pct_long": round(100 * sum(w["Lc"] for w in _v) / sum(w["Lc"] for w in dentro), 2)}
 cov["highway_cycleway_n"] = sum(1 for w in dentro if w["hw"] == "cycleway")
-cov["footway_pedestrian_km"] = round(sum(w["L"] for w in dentro if w["hw"] in ("footway", "pedestrian")) / 1000, 2)
+cov["footway_pedestrian_km"] = round(sum(w["Lc"] for w in dentro if w["hw"] in ("footway", "pedestrian")) / 1000, 2)
+_loc = [w for w in dentro if w["hw"] in ("residential", "unclassified", "living_street")]
+cov["locales"] = {"km": round(sum(w["Lc"] for w in _loc) / 1000, 1), "n": len(_loc), **{k: v["pct_long"] for k, v in cobertura(_loc, ["width", "lanes", "surface", "maxspeed", "oneway", "name"]).items()}}
 cov["footway_pedestrian_n"] = sum(1 for w in dentro if w["hw"] in ("footway", "pedestrian"))
 cov["maxspeed_valores"] = collections.Counter(w["t"].get("maxspeed") for w in dentro if "maxspeed" in w["t"]).most_common()
 cov["superficie_valores"] = collections.Counter(w["t"].get("surface") for w in dentro if "surface" in w["t"]).most_common()
@@ -153,6 +166,28 @@ for k, lst in adj.items():
         i = lst[0][1]; w = ar[i][4]
         if w["hw"] in ("residential", "unclassified", "living_street", "tertiary"):
             sin_salida.append((coord[k], w["hw"], ar[i][2]))
+
+# extremos que quedan a menos de 12 m de OTRA calle para autos sin tocarla: posibles huecos de mapeo
+seg_idx = collections.defaultdict(list)
+for w in mot:
+    for a_, b_ in zip(w["pts"], w["pts"][1:]):
+        for gx in range(int(min(a_[0], b_[0]) // 40), int(max(a_[0], b_[0]) // 40) + 1):
+            for gy in range(int(min(a_[1], b_[1]) // 40), int(max(a_[1], b_[1]) // 40) + 1):
+                seg_idx[(gx, gy)].append((a_, b_, w["id"]))
+def a_otra_calle(p, id_propio, R=12.0):
+    mejor = 1e9
+    for gx in range(int((p[0] - R) // 40), int((p[0] + R) // 40) + 1):
+        for gy in range(int((p[1] - R) // 40), int((p[1] + R) // 40) + 1):
+            for a_, b_, wid in seg_idx.get((gx, gy), []):
+                if wid != id_propio:
+                    mejor = min(mejor, d_seg(p, a_, b_))
+    return mejor
+sin_salida_cerca = 0
+for k, lst in adj.items():
+    if len(lst) == 1 and raiz(k) == principal and dist(coord[k], (0, 0)) <= R_ANALISIS:
+        w_ = ar[lst[0][1]][4]
+        if w_["hw"] in ("residential", "unclassified", "living_street", "tertiary") and a_otra_calle(coord[k], w_["id"]) < 12:
+            sin_salida_cerca += 1
 
 # ------------------------------------------------------------------ 3) centralidad (señal, no aforo): Brandes muestreado
 nodos = [k for k in adj if raiz(k) == principal and dist(coord[k], (0, 0)) <= R_ANALISIS + 300]
@@ -280,6 +315,7 @@ km_ciclo = sum(ar[i][2] for i in ciclo) / 1000
 km_ciclo_troncal = sum(ar[i][2] for i, n in ciclo.items() if n >= 4) / 1000
 km_ciclo_mayor = sum(ar[i][2] for i in ciclo if ar[i][4]["hw"] in ("primary", "primary_link", "secondary", "secondary_link", "tertiary", "tertiary_link")) / 1000
 km_ciclo_con_ancho = sum(ar[i][2] for i in ciclo if "width" in ar[i][4]["t"]) / 1000
+km_ciclo_sec_prim = sum(ar[i][2] for i in ciclo if ar[i][4]["hw"] in ("primary", "primary_link", "secondary", "secondary_link")) / 1000
 
 # ------------------------------------------------------------------ 6) banquetas / cruces a atender (PROPUESTA de prioridad)
 prio_pts = [d["p"] for d in destinos if d["tipo"] in ("escuela", "salud", "mercado", "terminal", "plaza")]
@@ -323,7 +359,7 @@ for i, (u, v, L, pts, w) in enumerate(ar):
 km_cal = sum(ar[i][2] for i in cal) / 1000
 vel30 = sum(1 for w in dentro if w["t"].get("maxspeed") in ("30", "20", "15", "10"))
 # ------------------------------------------------------------------ 8) sentidos únicos y pares (MEDIDO + PROPUESTA de revisión)
-uni = [w for w in dentro if w["t"].get("oneway") == "yes" and w["hw"] in MOTOR and w["c"] <= R_ANALISIS]
+uni = [w for w in dentro if w["t"].get("oneway") == "yes" and w["hw"] in MOTOR and w["hw"] not in ("primary", "primary_link", "secondary_link", "tertiary_link") and w["La"] > 1]
 def rumbo(a, b):
     return math.atan2(b[1] - a[1], b[0] - a[0])
 muestras = []
@@ -346,20 +382,36 @@ for w in uni:
                     encontrado += 1; break
     if w["L"] > 60 and total and encontrado / total < 0.3 and w["hw"] not in ("primary", "primary_link", "secondary_link", "tertiary_link", "secondary"):
         sin_par_ids.add(w["id"])
-km_uni = sum(w["L"] for w in uni) / 1000
-km_sin_par = sum(w["L"] for w in uni if w["id"] in sin_par_ids) / 1000
+km_uni = sum(w["La"] for w in uni) / 1000
+km_sin_par = sum(w["La"] for w in uni if w["id"] in sin_par_ids) / 1000
 
 # ------------------------------------------------------------------ 9) paso de la carretera por el pueblo
-mex = [w for w in W if w["t"].get("ref") == "MEX 120" and w["c"] <= R_PUEBLO]
-qro = [w for w in W if w["t"].get("ref") == "QRO 200" and w["c"] <= R_PUEBLO]
-mex_k = {k for w in mex for k in w["keys"]}
-uniones = set()
+mex = [w for w in W if w["t"].get("ref") == "MEX 120" and w["Lc"] > 1]
+qro = [w for w in W if w["t"].get("ref") == "QRO 200" and w["Lc"] > 1]
+mex_ids = {w["id"] for w in mex}
+mex_k = {}
+for w in mex:
+    for k, p in zip(w["keys"], w["pts"]):
+        mex_k[k] = p
+cruces_calle = []
+CALLES = ("residential", "unclassified", "living_street", "tertiary", "secondary")
 for w in W:
-    if w in mex or w["hw"] not in ("primary", "secondary", "tertiary", "residential", "unclassified", "living_street", "service", "primary_link"): continue
-    for k in (w["keys"][0], w["keys"][-1]):
-        if k in mex_k: uniones.add(k)
-carretera = {"mex120_km_en_recorte": round(sum(w["L"] for w in mex) / 1000, 1), "qro200_km_en_recorte": round(sum(w["L"] for w in qro) / 1000, 1),
-             "calles_que_desembocan_en_mex120": len(uniones), "semaforos_osm_total": len(semaforos_osm),
+    if w["id"] in mex_ids or w["hw"] not in CALLES: continue     # service y enlaces NO cuentan (son accesos, no calles)
+    for k, p in zip(w["keys"], w["pts"]):
+        if k in mex_k and dist(p, (0, 0)) <= R_PUEBLO:
+            cruces_calle.append(p)
+# una intersección con dos calzadas aparece dos veces: se agrupa a 30 m
+grupos = []
+for p in cruces_calle:
+    for g in grupos:
+        if dist(p, g[0]) < 30: break
+    else:
+        grupos.append([p])
+km_mex_suma = sum(w["Lc"] for w in mex) / 1000
+km_mex_eje = (sum(w["Lc"] for w in mex if w["t"].get("oneway") != "yes") + sum(w["Lc"] for w in mex if w["t"].get("oneway") == "yes") / 2) / 1000
+carretera = {"mex120_km_suma_de_calzadas_en_recorte": round(km_mex_suma, 1), "mex120_km_eje_aprox_en_recorte": round(km_mex_eje, 1),
+             "qro200_km_en_recorte": round(sum(w["Lc"] for w in qro) / 1000, 1),
+             "cruces_con_calles_sin_servicio": len(grupos), "semaforos_osm_total": len(semaforos_osm),
              "distancia_centro_a_mex120_m": round(min(dist(p, (0, 0)) for w in mex for p in w["pts"]))}
 
 # ------------------------------------------------------------------ exportar capas
@@ -415,10 +467,10 @@ an = {
     "red": {"aristas": len(ar), "nodos": len(adj), "km_motorizada_recorte": round(sum(a[2] for a in ar if dist(a[3][len(a[3]) // 2], (0, 0)) <= R_ANALISIS) / 1000, 1),
             "componentes_total": len(comp), "islas_en_analisis": len(islas), "islas_km": round(sum(comp[r][0] for r in islas) / 1000, 2),
             "pct_componente_principal": round(100 * comp[principal][0] / sum(c[0] for c in comp.values()), 1)},
-    "sin_salida": {"n": len(sin_salida), "km_medio": round(sum(s[2] for s in sin_salida) / max(1, len(sin_salida))), "por_clase": collections.Counter(s[1] for s in sin_salida)},
+    "sin_salida": {"n": len(sin_salida), "a_menos_de_12m_de_otra_calle": sin_salida_cerca, "km_medio": round(sum(s[2] for s in sin_salida) / max(1, len(sin_salida))), "por_clase": collections.Counter(s[1] for s in sin_salida)},
     "centralidad": {"fuentes_muestreadas": len(fuentes), "aristas_con_valor": len(cent)},
     "destinos": collections.Counter(d["tipo"] for d in destinos),
-    "ciclo": {"km_candidata": round(km_ciclo, 1), "km_troncal_uso_ge_4": round(km_ciclo_troncal, 1), "km_en_via_terciaria_o_mayor": round(km_ciclo_mayor, 1),
+    "ciclo": {"km_candidata": round(km_ciclo, 1), "km_troncal_uso_ge_4": round(km_ciclo_troncal, 1), "km_en_via_terciaria_o_mayor": round(km_ciclo_mayor, 1), "km_en_secundaria_o_primaria": round(km_ciclo_sec_prim, 1),
               "km_con_etiqueta_width": round(km_ciclo_con_ancho, 2), "pct_con_ancho": round(100 * km_ciclo_con_ancho / max(0.01, km_ciclo), 1)},
     "banquetas": {"km_prioritarios": round(km_banq, 1), "cruces_a_revisar": len(cruces), "cruces_sin_paso_ni_semaforo_en_osm": len(cruces_sin),
                   "cruces_mapeados_osm": len(cruces_osm), "semaforos_mapeados_osm": len(semaforos_osm)},

@@ -10,7 +10,7 @@ import stats from "../data/stats.json";
 import cruces6 from "../data/cruces6.json";
 
 const $ = id => document.getElementById(id);
-const fmt = (n, d = 0) => Number(n).toLocaleString("es-MX", { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmt = (n, d = 0) => { const [e, f] = Number(n).toFixed(d).split("."); return e.replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0") + (f ? "," + f : ""); };
 const movil = matchMedia("(max-width:760px)").matches || /Mobi|Android/i.test(navigator.userAgent);
 
 // ------------------------------------------------------------------ escena
@@ -35,11 +35,12 @@ suelo.renderOrder = -10; scene.add(suelo);
 const W3 = p => [p[0], -p[1]];
 const mat = (color, o = {}) => new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity: o.opacity ?? 1, vertexColors: !!o.vc });
 // cinta de ancho constante a lo largo de cada polilínea. lineas: [{p:[[x,y]...]}]; ancho(l)->m; color(l)->THREE.Color (opcional)
+let ZC = 1;   // en el modo pueblo, el ancho dibujado crece con la distancia de la cámara para que no queden cintas de menos de un píxel
 function cinta(lineas, ancho, y = 0, color = null) {
   const pos = [], col = [], idx = []; let n = 0;
   for (const l of lineas) {
     const P = l.p; if (P.length < 2) continue;
-    const w = ancho(l) / 2; if (!(w > 0)) continue;
+    const w = ancho(l) * ZC / 2; if (!(w > 0)) continue;
     const c = color ? color(l) : null;
     for (let i = 0; i < P.length; i++) {
       const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)];
@@ -105,6 +106,7 @@ const COL = c => new THREE.Color(c);
 // ------------------------------------------------------------------ capas
 let modo = "corr";                      // "corr" | "pueblo"
 const WS = () => modo === "corr" ? { mayor: 7, medio: 6, local: 3.2, bajo: 1 } : { mayor: 1, medio: 1, local: 1, bajo: 1 };
+const escalaZoom = () => { const d = cam.position.distanceTo(ctl.target); return modo === "pueblo" ? Math.max(1, Math.min(2.8, Math.round(d / 2600 * 2.5) / 2.5)) : Math.max(0.22, Math.min(1, Math.round(d / 33000 * 8) / 8)); };
 const capas = {};                       // id -> {grupo, activa, modos, construir(), badge, nombre, color, nota}
 let orden = 0;
 function def(id, o) {
@@ -173,7 +175,7 @@ def("sent", { modos: ["pueblo"], nombre: "Sentidos únicos y pares", badge: "m",
     g.add(malla(flechas([...u, ...s], 70, 8, 0.4), 0xffffff, 54, { opacity: .95 }));
   } });
 def("callejon", { modos: ["pueblo"], nombre: "Callejones sin salida", badge: "m", color: "#ff6b6b",
-  nota: () => `<b>Medido:</b> ${fmt(stats.analisis.sin_salida.n)} extremos de calle local sin conexión en OSM (dentro de ${fmt(stats.analisis.radio_analisis_m / 1000, 1)} km del centro). Pueden ser calles cerradas reales o huecos de mapeo; no se separan sin recorrerlos. Islas de red desconectadas: ${stats.analisis.red.islas_en_analisis}.`,
+  nota: () => `<b>Medido:</b> ${fmt(stats.analisis.sin_salida.n)} extremos de calle local que no conectan con otra calle para autos en OSM (a ${fmt(stats.analisis.radio_analisis_m / 1000, 1)} km del centro o menos). No cuenta caminos, andadores ni accesos de servicio. Pueden ser calles cerradas reales o huecos de mapeo: ${stats.analisis.sin_salida.a_menos_de_12m_de_otra_calle} quedan a menos de 12 m de otra calle sin tocarla (probable hueco). Con esa conexión por coordenadas la red sale como una sola.`,
   construir(g) {
     const geo = new THREE.ConeGeometry(11, 34, 6).translate(0, 17, 0), im = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xff6b6b }), pueblo.sinsalida.length);
     const m = new THREE.Matrix4(); pueblo.sinsalida.forEach((p, i) => { const [x, z] = W3(p); m.makeTranslation(x, 0, z); im.setMatrixAt(i, m); });
@@ -195,7 +197,7 @@ def("banq", { modos: ["pueblo"], nombre: "Banquetas y cruces a atender", badge: 
     im.renderOrder = 61; im.frustumCulled = false; g.add(im);
   } });
 def("cal", { modos: ["pueblo"], nombre: "Calmado de tránsito", badge: "p", color: "#b58cff",
-  nota: () => `<b>Propuesta conceptual con supuestos:</b> ${fmt(stats.analisis.calmado.km_calles_locales_en_zona, 1)} km de calles locales a ≤150 m de escuelas, salud y mercados o a ≤350 m de la plaza, candidatas a 30 km/h con medidas físicas. La LGMSV (art. 49-III) fija 30 km/h en entorno escolar en vías primarias y 20 km/h en hospitales; para calles locales la cifra es propuesta. En OSM solo ${stats.analisis.calmado.tramos_con_maxspeed_30_o_menos} tramos traen maxspeed ≤30.`,
+  nota: () => `<b>Dónde aplicar la ley con medidas físicas:</b> ${fmt(stats.analisis.calmado.km_calles_locales_en_zona, 1)} km de calles locales a ≤150 m de escuelas, salud y mercados o a ≤350 m de la plaza (radios míos). La LGMSV ya fija <b>30 km/h</b> en calles secundarias y terciarias, <b>20 km/h</b> en entornos escolares de esas calles y en zonas de hospitales (art. 49-III), y diseño a 30 km/h máx. (art. 35-VI); aquí se asume que las calles locales son las «terciarias» (la ley no las define). En OSM solo ${stats.analisis.calmado.tramos_con_maxspeed_30_o_menos} tramos traen maxspeed ≤30.`,
   construir(g) {
     g.add(malla(cinta(pueblo.cal, () => 8, 0.1), 0xb58cff, 52, { opacity: .85 }));
     const gs = [];
@@ -206,7 +208,7 @@ def("cal", { modos: ["pueblo"], nombre: "Calmado de tránsito", badge: "p", colo
     if (gs.length) g.add(malla(mergeGeometries(gs), 0xb58cff, 55, { opacity: .8 }));
   } });
 def("car", { modos: ["pueblo"], nombre: "La carretera en el pueblo", badge: "m", color: "#ffd36b",
-  nota: () => `<b>Medido:</b> la MEX 120 pasa a ${fmt(stats.analisis.carretera.distancia_centro_a_mex120_m)} m del centro, con ${fmt(stats.analisis.carretera.mex120_km_en_recorte, 1)} km dentro del recorte y ${fmt(stats.analisis.carretera.calles_que_desembocan_en_mex120)} calles que desembocan en ella; la QRO 200 cruza de oriente a poniente. OSM trae ${stats.analisis.carretera.semaforos_osm_total} nodos de semáforo (los 6 cruces del estudio). LGMSV art. 37: la vía federal que entra a zona urbana «deberá adaptar su vocación, velocidad y diseño».`,
+  nota: () => `<b>Medido:</b> la MEX 120 pasa a ${fmt(stats.analisis.carretera.distancia_centro_a_mex120_m)} m del centro: unos ${fmt(stats.analisis.carretera.mex120_km_eje_aprox_en_recorte, 1)} km de eje dentro del recorte (${fmt(stats.analisis.carretera.mex120_km_suma_de_calzadas_en_recorte, 1)} km sumando sus dos calzadas) y ${fmt(stats.analisis.carretera.cruces_con_calles_sin_servicio)} cruces con calles (sin contar accesos de servicio); la QRO 200 cruza de oriente a poniente (${fmt(stats.analisis.carretera.qro200_km_en_recorte, 1)} km). OSM trae ${stats.analisis.carretera.semaforos_osm_total} nodos de semáforo (los 6 cruces del estudio). LGMSV art. 37: la vía federal que entra a zona urbana «deberá adaptar su vocación, velocidad y diseño».`,
   construir(g) {
     const m = pueblo.vias.filter(l => l.r === 1), q = pueblo.vias.filter(l => l.r === 2);
     g.add(malla(cinta(m, () => 22, 0.1), 0xffc21f, 56, { opacity: .85 }));
@@ -239,6 +241,7 @@ def("sem", { activa: true, modos: ["corr", "pueblo"], nombre: "Los 6 semáforos 
   } });
 
 function reconstruir() {
+  ZC = escalaZoom();
   for (const c of Object.values(capas)) {
     const vis = c.activa && c.modos.includes(modo);
     c.grupo.visible = vis;
@@ -247,6 +250,8 @@ function reconstruir() {
   pedir = true;
 }
 function marcarSucias() { for (const c of Object.values(capas)) c.sucia = true; }
+function chequeaEscala() { if (!tween && escalaZoom() !== ZC) { marcarSucias(); reconstruir(); } }
+ctl.addEventListener("end", chequeaEscala);
 
 // ------------------------------------------------------------------ etiquetas HTML
 const etqs = $("etqs");
@@ -290,12 +295,12 @@ const esf = (t, d, az, pol) => new THREE.Vector3(t[0] + d * Math.sin(pol) * Math
 function irA(v, seg = 1.6) {
   const vert = cam.aspect < 0.8, k = vert ? 1.75 : 1;   // en vertical la banda visible es angosta: se aleja la cámara y se sube el objetivo para librar la tarjeta
   const t = new THREE.Vector3(v.t[0], 0, -v.t[1]), p = esf([t.x, t.z], v.d * k, v.az ?? 0, v.pol ?? 0.95);
-  if (vert) { const c = Math.cos(v.az ?? 0), sn = Math.sin(v.az ?? 0); t.x += sn * v.d * k * 0.2; t.z += c * v.d * k * 0.2; p.x += sn * v.d * k * 0.2; p.z += c * v.d * k * 0.2; }
-  if (!seg) { tween = null; cam.position.copy(p); ctl.target.copy(t); ctl.update(); pedir = true; return; }
+  { const c = Math.cos(v.az ?? 0), sn = Math.sin(v.az ?? 0), q = (vert ? 0.2 : (v.d > 20000 ? 0.16 : 0.07)) * v.d * k; t.x += sn * q; t.z += c * q; p.x += sn * q; p.z += c * q; }
+  if (!seg) { tween = null; cam.position.copy(p); ctl.target.copy(t); ctl.update(); pedir = true; chequeaEscala(); return; }
   tween = { p0: cam.position.clone(), t0: ctl.target.clone(), p1: p, t1: t, s: 0, dur: seg };
 }
 const VISTAS = {
-  corr: { t: [-1900, 5300], d: 29000, az: -0.35, pol: 0.85 },
+  corr: { t: [-1900, 5600], d: 33000, az: -0.35, pol: 0.85 },
   semaforos: { t: [-760, 200], d: 3600, az: 2.5, pol: 0.82 },
   pueblo: { t: [-250, 150], d: 5600, az: 0.0, pol: 0.82 },
   centro: { t: [-300, 80], d: 3000, az: 0.35, pol: 0.9 },
@@ -314,21 +319,21 @@ const PASOS = [
   { t: "Dónde están los 6 semáforos", m: "corr", v: "semaforos", capas: ["ruta", "poblados"],
     d: () => `Siguiendo la carretera, los semáforos quedan a <b>${fmt(stats.ruta.por_ruta_km["San Nicolás → semáforos"], 1)} km</b> de San Nicolás y a <b>${fmt(stats.ruta.por_ruta_km["semáforos → Ezequiel Montes"], 1)} km</b> de Ezequiel Montes. En línea recta, el centro de Tequisquiapan está a ${fmt(stats.ruta.recta_km["San Nicolás → centro de Tequisquiapan"], 1)} km de San Nicolás y a ${fmt(stats.ruta.recta_km["centro de Tequisquiapan → Ezequiel Montes"], 1)} km de Ezequiel Montes.` },
   { t: "Lo que OpenStreetMap sabe de las calles", m: "pueblo", v: "pueblo", capas: [],
-    d: () => `Se bajaron <b>todas</b> las vías del pueblo: ${fmt(stats.cobertura.km_total)} km en ${fmt(stats.cobertura.radio_m / 1000, 1)} km a la redonda. Pero solo el <b>${fmt(stats.cobertura.global.width.pct_long)} %</b> de esa longitud trae ancho, el ${fmt(stats.cobertura.global.maxspeed.pct_long)} % velocidad máxima, <b>casi 0 % banquetas</b> (solo el ${fmt(stats.cobertura.variantes_sidewalk_cycleway.pct_long, 2)} % de la longitud trae alguna etiqueta de banqueta) y <b>0 ciclovías</b>. Por eso esta maqueta <b>no dice dónde cabe</b> una ciclovía o una banqueta más ancha: eso exige medir en la calle.` },
+    d: () => `Se bajaron <b>todas</b> las vías del pueblo: ${fmt(stats.cobertura.km_total)} km en ${fmt(stats.cobertura.radio_m / 1000, 1)} km a la redonda, de los que ${fmt(stats.cobertura.locales.km)} km son calles locales. En esas calles solo el <b>${fmt(stats.cobertura.locales.width)} %</b> de la longitud trae ancho y el ${fmt(stats.cobertura.locales.maxspeed)} % velocidad máxima; en todas las vías juntas (con la carretera) el ${fmt(stats.cobertura.global.width.pct_long)} %. Banquetas: <b>casi nada</b> (${fmt(stats.cobertura.variantes_sidewalk_cycleway.pct_long, 2)} % de la longitud trae alguna etiqueta) y <b>0 ciclovías</b>. Por eso esta maqueta <b>no dice dónde cabe</b> una ciclovía o una banqueta más ancha: eso exige medir en la calle.` },
   { t: "Una señal: qué calles quedan en medio", m: "pueblo", v: "pueblo", capas: ["cent"],
     d: () => `Colores del azul al rojo: qué tanto cae cada calle en los caminos más cortos de la red. Es una <b>señal de apoyo, no un aforo</b>: no sabe cuántos autos, bicis o peatones hay. Sin conteos ni orígenes y destinos <b>no se puede afirmar un «flujo perfecto»</b>, solo señalar dónde medir primero.` },
   { t: "Destinos que conectar", m: "pueblo", v: "centro", capas: ["dest"],
     d: () => `Lo que OSM tiene mapeado: ${Object.entries(stats.analisis.destinos).filter(e => ["escuela", "salud", "mercado", "terminal", "plaza", "parque", "hotel"].includes(e[0])).map(e => e[1] + " " + (TNOM[e[0]] || e[0]).toLowerCase()).join(", ")}. La lista es incompleta. La red ciclista y las banquetas se piensan <b>desde estos puntos</b>, no desde el ancho de las calles.` },
   { t: "Ciclovías candidatas", m: "pueblo", v: "centro", capas: ["ciclo", "dest"],
-    d: () => `<b>Propuesta conceptual con supuestos:</b> ${fmt(stats.analisis.ciclo.km_candidata, 1)} km por calles locales, sin pasar por vías mayores. En verde grueso, los tramos que sirven a más destinos; en ámbar, los que tendrían que ir por vía terciaria o mayor. <b>Requiere levantamiento de anchos</b>: solo el ${fmt(stats.analisis.ciclo.pct_con_ancho)} % del trazo trae ancho en OSM. LGMSV art. 6 pone a los ciclistas por encima del transporte privado.` },
+    d: () => `<b>Propuesta conceptual con supuestos:</b> ${fmt(stats.analisis.ciclo.km_candidata, 1)} km que buscan calles locales y evitan las vías primarias y secundarias (solo ${fmt(stats.analisis.ciclo.km_en_secundaria_o_primaria, 1)} km las usan, para cruzar). En verde grueso, los tramos que sirven a más destinos; en ámbar (${fmt(stats.analisis.ciclo.km_en_via_terciaria_o_mayor, 1)} km), los que van por vía terciaria o mayor. <b>Requiere levantamiento de anchos</b>: solo el ${fmt(stats.analisis.ciclo.pct_con_ancho)} % del trazo trae ancho en OSM. LGMSV art. 6 pone a los ciclistas por encima del transporte privado.` },
   { t: "Banquetas y cruces", m: "pueblo", v: "centro", capas: ["banq"],
     d: () => `<b>Propuesta de prioridad:</b> ${fmt(stats.analisis.banquetas.km_prioritarios)} km de calles junto a escuelas, salud, mercados, terminal y plaza, más las vías terciarias o mayores. Los puntos naranjas son ${stats.analisis.banquetas.cruces_sin_paso_ni_semaforo_en_osm} cruces con vías mayores sin paso peatonal ni semáforo en OSM (solo hay ${stats.analisis.banquetas.cruces_mapeados_osm} pasos mapeados: puede ser mapeo incompleto). LGMSV 35-V: intersecciones seguras «especialmente» para peatones.` },
   { t: "Calmado de tránsito", m: "pueblo", v: "centro", capas: ["cal", "dest"],
-    d: () => `<b>Propuesta conceptual con supuestos:</b> ${fmt(stats.analisis.calmado.km_calles_locales_en_zona, 1)} km de calles locales junto a escuelas, salud, mercados y la plaza como candidatas a <b>30 km/h</b> con medidas físicas. La ley verificada fija 30 km/h en entorno escolar de vías primarias y 20 km/h en hospitales (LGMSV 49-III); para calles locales la cifra es propuesta.` },
+    d: () => `<b>Propuesta conceptual con supuestos:</b> ${fmt(stats.analisis.calmado.km_calles_locales_en_zona, 1)} km de calles locales junto a escuelas, salud, mercados y la plaza donde habría que <b>hacer visible la ley con medidas físicas</b>: la LGMSV (art. 49-III) ya fija 30 km/h en calles secundarias y terciarias, 20 km/h en sus entornos escolares y en zonas de hospitales, y el art. 35-VI pide diseñarlas a 30 km/h máx. Se asume que las calles locales son las «terciarias».` },
   { t: "Sentidos y callejones", m: "pueblo", v: "pueblo", capas: ["sent", "callejon"],
-    d: () => `<b>Medido:</b> ${fmt(stats.analisis.sentidos.km_oneway_yes)} km de calles de un solo sentido (flechas) y ${fmt(stats.analisis.sin_salida.n)} extremos sin salida. Los tramos ámbar son sentidos únicos sin par cercano. No se propone invertir ninguna calle sin aforos: esto señala <b>qué revisar en campo</b>.` },
+    d: () => `<b>Medido:</b> ${fmt(stats.analisis.sentidos.km_oneway_yes)} km de calles de un solo sentido (flechas, sin contar la carretera ni enlaces) y ${fmt(stats.analisis.sin_salida.n)} extremos sin conexión. Los tramos ámbar son sentidos únicos sin par cercano. No se propone invertir ninguna calle sin aforos: esto señala <b>qué revisar en campo</b>.` },
   { t: "La carretera dentro del pueblo", m: "pueblo", v: "carretera", capas: ["car"],
-    d: () => `La MEX 120 pasa a ${fmt(stats.analisis.carretera.distancia_centro_a_mex120_m)} m del centro y ${fmt(stats.analisis.carretera.calles_que_desembocan_en_mex120)} calles desembocan en ella. LGMSV art. 37: la vía federal que entra a zona urbana «deberá adaptar su vocación, velocidad y diseño». Su tramo con semáforos se simula en la <a href="../demo-3d/">maqueta de semáforos</a>.` },
+    d: () => `La MEX 120 pasa a ${fmt(stats.analisis.carretera.distancia_centro_a_mex120_m)} m del centro y tiene ${fmt(stats.analisis.carretera.cruces_con_calles_sin_servicio)} cruces con calles dentro del recorte (sin contar accesos de servicio). LGMSV art. 37: la vía federal que entra a zona urbana «deberá adaptar su vocación, velocidad y diseño». Su tramo con semáforos se simula en la <a href="../demo-3d/">maqueta de semáforos</a>.` },
   { t: "Qué falta y qué sigue", m: "pueblo", v: "pueblo", capas: ["ciclo", "banq", "cal"], final: true,
     d: () => `Para pasar de concepto a diseño faltan: <b>levantamiento de anchos y banquetas</b>, <b>aforos y encuesta de origen-destino</b> (peatones, bicis, autos), y la autorización de quien tenga jurisdicción en cada vía. Las cifras, el método y los límites están en «Datos duros».` },
 ];
@@ -382,7 +387,7 @@ function cuadro(t) {
   if (tween) {
     tween.s += dt; const k = Math.min(1, tween.s / tween.dur), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
     cam.position.lerpVectors(tween.p0, tween.p1, e); ctl.target.lerpVectors(tween.t0, tween.t1, e);
-    if (k >= 1) tween = null; pedir = true;
+    if (k >= 1) { tween = null; chequeaEscala(); } pedir = true;
   }
   if (ctl.update()) pedir = true;
   if (!pedir) return;

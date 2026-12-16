@@ -11,6 +11,7 @@
  },
  "sin_salida": {
   "n": 382,
+  "a_menos_de_12m_de_otra_calle": 26,
   "km_medio": 66,
   "por_clase": {
    "residential": 376,
@@ -37,6 +38,7 @@
   "km_candidata": 29.2,
   "km_troncal_uso_ge_4": 2.5,
   "km_en_via_terciaria_o_mayor": 4.5,
+  "km_en_secundaria_o_primaria": 0.6,
   "km_con_etiqueta_width": 6.39,
   "pct_con_ancho": 21.9
  },
@@ -52,14 +54,15 @@
   "tramos_con_maxspeed_30_o_menos": 43
  },
  "sentidos": {
-  "km_oneway_yes": 58.6,
-  "km_sin_par_cercano": 1.2,
-  "n_sin_par": 9
+  "km_oneway_yes": 34.1,
+  "km_sin_par_cercano": 1.3,
+  "n_sin_par": 10
  },
  "carretera": {
-  "mex120_km_en_recorte": 24.1,
-  "qro200_km_en_recorte": 15.9,
-  "calles_que_desembocan_en_mex120": 134,
+  "mex120_km_suma_de_calzadas_en_recorte": 13.2,
+  "mex120_km_eje_aprox_en_recorte": 6.6,
+  "qro200_km_en_recorte": 9.1,
+  "cruces_con_calles_sin_servicio": 43,
   "semaforos_osm_total": 15,
   "distancia_centro_a_mex120_m": 701
  },
