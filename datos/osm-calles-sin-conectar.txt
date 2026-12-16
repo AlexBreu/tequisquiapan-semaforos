@@ -1,4 +1,7 @@
 Calles de OpenStreetMap cuyo extremo queda cerca de la carretera pero a MÁS de 1 m de la calzada.
 En el dibujo de la maqueta se prolongan hasta el borde; en OSM conviene unirlas al nodo de la calzada si de verdad se conectan.
 Columnas: metros desde el cruce 1 | vía (openstreetmap.org/way/ID) | nombre | tipo | hueco aprox. al borde dibujado (m)
+  -45  way/912655162  (sin nombre)  service  8.2 m
    -4  way/912631188  Calle Niños Héroes  residential  24.8 m
+   34  way/912655154  (sin nombre)  service  17.1 m
+   41  way/912655155  (sin nombre)  service  4.1 m

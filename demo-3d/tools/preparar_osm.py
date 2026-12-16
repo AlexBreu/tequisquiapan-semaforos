@@ -158,7 +158,7 @@ def proy(p):
     return mejor
 prolongadas = []; lista = []
 for c, (wid, wnom) in zip(calles, ids_calles):
-    if c["k"] in ("footway", "path", "service"): continue          # los accesos (service) no se prolongan ni se listan: no son calles
+    if c["k"] in ("footway", "path"): continue          # los accesos (service) SÍ se prolongan hasta la calzada: es por donde los autos entran y salen de la carretera
     for fin in (0, -1):
         pts_ = c["p"]; e = pts_[fin]; v = pts_[fin - 1] if fin == 0 else pts_[-2]
         if fin == 0: v = pts_[1]
@@ -277,6 +277,47 @@ for c in range(5):
         if outv: ent["outv"] = outv
         lat["%d%s" % (c, lado)] = ent
 print("calles laterales con trazo real:", {k: (bool(v["in"]), bool(v["out"]), v["uno"], v["Lin"]) for k, v in sorted(lat.items())})
+# ---------------------------------------------------------------- accesos del lado ESTE sin semáforo (calles y accesos de servicio que desembocan en la calzada norte)
+# Solo derecha-adentro / derecha-afuera: la calzada norte está separada por camellón, así que un auto del acceso solo puede incorporarse hacia el norte
+# y uno que sale de la carretera gira a la derecha. Cada entrada es {s, k, w, ent, sal}: polilíneas [x lateral, s] que PARTEN de la línea de alto (13,5 m del eje) hacia afuera.
+ACC_CLASES = CALLE_LAT + ("service",)
+DOM_MIN, DOM_MAX = -150 + 20, 1233 + 170 - 20
+def a_marco(p):
+    d_, s_, q_, sd_ = proy_lado(p); return [round(sd_ * d_, 1), round(s_, 1)]
+cands = []
+for i, (tg, nd) in ways.items():
+    if tg.get("highway") not in ACC_CLASES or tg.get("name") == NAME or tg.get("bridge"): continue
+    pts_all = [W(xy(n)) for n in nd]
+    for fin in (0, -1):
+        m = pts_all[0] if fin == 0 else pts_all[-1]
+        d0, s0, q, side = proy_lado(m)
+        if side != 1 or d0 > 16 or not (DOM_MIN < s0 < DOM_MAX): continue
+        if min(abs(s0 - s_) for s_ in S_SIM) < 46: continue                  # los cruces con semáforo ya tienen su calle lateral simulada
+        pts_ = pts_all if fin == 0 else pts_all[::-1]
+        lejos = next((p_ for p_ in pts_ if proy_lado(p_)[0] >= STOP_X), None)
+        if lejos is None or proy_lado(lejos)[3] != 1: continue
+        tr = desde_alto(pts_, 90)
+        if not tr: continue
+        Lt = sum(math.hypot(b_[0] - a_[0], b_[1] - a_[1]) for a_, b_ in zip(tr, tr[1:]))
+        if Lt < 12: continue
+        ow = tg.get("oneway")
+        rol = "ambos" if ow in (None, "no") else ("entra" if ((fin == -1) if ow == "yes" else (fin == 0)) else "sale")
+        cands.append(dict(s=s0, rol=rol, k=tg["highway"], L=Lt, tr=tr, id=i))
+cands.sort(key=lambda c_: c_["s"])
+acc = []; grupo = []
+def cierra_grupo():
+    if not grupo: return
+    def mej(roles):
+        ok = sorted([g for g in grupo if g["rol"] in roles], key=lambda g: -g["L"]); return ok[0] if ok else None
+    e_i, e_o = mej(("entra", "ambos")), mej(("sale", "ambos"))
+    ref = e_i or e_o
+    acc.append(dict(s=round(sum(g["s"] for g in grupo) / len(grupo), 1), k=ref["k"], w=CLASE.get(ref["k"], 6.0), way=ref["id"],
+                    ent=[a_marco(q) for q in e_i["tr"]] if e_i else None, sal=[a_marco(q) for q in e_o["tr"]] if e_o else None))
+for c_ in cands:
+    if grupo and c_["s"] - grupo[-1]["s"] > 14: cierra_grupo(); grupo = []
+    grupo.append(c_)
+cierra_grupo()
+print("accesos del lado este sin semáforo:", [(a_["s"], a_["k"], bool(a_["ent"]), bool(a_["sal"])) for a_ in acc])
 # ---------------------------------------------------------------- puentes (QRO 200 sobre la carretera)
 puentes = []
 for i, (tg, nd) in ways.items():
@@ -308,7 +349,7 @@ for i, (tg, nd) in ways.items():
     if tg.get("waterway") in ("stream", "canal", "drain", "river"):
         agua.append(dict(k=tg["waterway"], p=[list(W(p)) for p in dp([xy(n) for n in nd], 1.5)]))
 
-out = dict(cl=dict(s0=S0, ds=DS, p=[list(p) for p in cl]), lat=lat, calles=calles, puentes=puentes, qro=qro, areas=areas, pois=pois, agua=agua,
+out = dict(cl=dict(s0=S0, ds=DS, p=[list(p) for p in cl]), lat=lat, acc=acc, calles=calles, puentes=puentes, qro=qro, areas=areas, pois=pois, agua=agua,
            fuente="© colaboradores de OpenStreetMap (ODbL 1.0), recorte del 15-dic-2026; sin nombres ni datos de contacto")
 (AQUI.parent / "datos" / "osm-escenografia.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 (AQUI / "src" / "geo.js").write_text("// GENERADO por tools/preparar_osm.py. Datos © colaboradores de OpenStreetMap (ODbL 1.0).\nexport const GEO = " + json.dumps(out, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")
