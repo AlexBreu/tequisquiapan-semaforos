@@ -55,7 +55,7 @@ La ruta se trazó como el **camino más corto sobre el grafo de vías primarias 
 | centro de Tequisquiapan → Ezequiel Montes | – | {f(rk["centro de Tequisquiapan → Ezequiel Montes"], 1)} km |
 | San Nicolás → Ezequiel Montes | {f(ru["ruta_km"], 1)} km | {f(rk["San Nicolás → Ezequiel Montes"], 1)} km |
 
-Corrección de una cifra dicha antes: San Nicolás queda a unos **7 km** del centro y Ezequiel Montes a unos **16 km**, no «decenas de km». La carretera pasa a {f(car["distancia_centro_a_mex120_m"])} m del centro del pueblo. El punto `place` de San Nicolás está a {f(ru["ancla_san_nicolas_m"])} m de la vía más cercana y el de Ezequiel Montes a {f(ru["ancla_ezequiel_m"])} m; la ruta empieza y termina en esas vías.
+Distancias en orden de magnitud: San Nicolás queda a unos **7 km** del centro de Tequisquiapan y Ezequiel Montes a unos **16 km** (en línea recta). La carretera pasa a {f(car["distancia_centro_a_mex120_m"])} m del centro del pueblo. El punto `place` de San Nicolás está a {f(ru["ancla_san_nicolas_m"])} m de la vía más cercana y el de Ezequiel Montes a {f(ru["ancla_ezequiel_m"])} m; la ruta empieza y termina en esas vías.
 
 ## 4. Qué dicen las etiquetas de OSM sobre las calles del pueblo (MEDIDO)
 
