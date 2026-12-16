@@ -1,0 +1,261 @@
+{
+ "radio_m": 3600.0,
+ "n_tramos": 1938,
+ "km_total": 396.9,
+ "por_clase": {
+  "footway": {
+   "n": 24,
+   "km": 1.4,
+   "width": 0.0,
+   "lanes": 0.0,
+   "surface": 0.0,
+   "maxspeed": 0.0,
+   "oneway": 0.0
+  },
+  "living_street": {
+   "n": 3,
+   "km": 0.2,
+   "width": 0.0,
+   "lanes": 0.0,
+   "surface": 0.0,
+   "maxspeed": 0.0,
+   "oneway": 39.7
+  },
+  "path": {
+   "n": 33,
+   "km": 4.5,
+   "width": 0.0,
+   "lanes": 0.0,
+   "surface": 0.0,
+   "maxspeed": 0.0,
+   "oneway": 0.0
+  },
+  "pedestrian": {
+   "n": 18,
+   "km": 1.1,
+   "width": 15.0,
+   "lanes": 15.0,
+   "surface": 29.2,
+   "maxspeed": 15.0,
+   "oneway": 12.9
+  },
+  "primary": {
+   "n": 38,
+   "km": 24.1,
+   "width": 100.0,
+   "lanes": 100.0,
+   "surface": 100.0,
+   "maxspeed": 100.0,
+   "oneway": 100.0
+  },
+  "primary_link": {
+   "n": 8,
+   "km": 0.2,
+   "width": 0.0,
+   "lanes": 64.7,
+   "surface": 0.0,
+   "maxspeed": 64.7,
+   "oneway": 82.3
+  },
+  "residential": {
+   "n": 1460,
+   "km": 233.2,
+   "width": 2.0,
+   "lanes": 6.2,
+   "surface": 4.7,
+   "maxspeed": 5.3,
+   "oneway": 12.9
+  },
+  "secondary": {
+   "n": 15,
+   "km": 15.9,
+   "width": 88.8,
+   "lanes": 88.8,
+   "surface": 61.1,
+   "maxspeed": 88.8,
+   "oneway": 11.2
+  },
+  "service": {
+   "n": 103,
+   "km": 12.4,
+   "width": 5.1,
+   "lanes": 5.1,
+   "surface": 7.6,
+   "maxspeed": 7.6,
+   "oneway": 2.4
+  },
+  "tertiary": {
+   "n": 44,
+   "km": 16.7,
+   "width": 62.1,
+   "lanes": 79.5,
+   "surface": 12.9,
+   "maxspeed": 79.5,
+   "oneway": 17.8
+  },
+  "tertiary_link": {
+   "n": 2,
+   "km": 0.1,
+   "width": 0.0,
+   "lanes": 0.0,
+   "surface": 0.0,
+   "maxspeed": 0.0,
+   "oneway": 100.0
+  },
+  "track": {
+   "n": 39,
+   "km": 16.0,
+   "width": 0.0,
+   "lanes": 0.0,
+   "surface": 3.9,
+   "maxspeed": 0.0,
+   "oneway": 1.7
+  },
+  "unclassified": {
+   "n": 151,
+   "km": 71.1,
+   "width": 18.0,
+   "lanes": 18.3,
+   "surface": 23.7,
+   "maxspeed": 18.3,
+   "oneway": 0.2
+  }
+ },
+ "global": {
+  "name": {
+   "tramos": 856,
+   "pct_tramos": 44.2,
+   "km": 201.1,
+   "pct_long": 50.7
+  },
+  "width": {
+   "tramos": 126,
+   "pct_tramos": 6.5,
+   "km": 66.9,
+   "pct_long": 16.8
+  },
+  "lanes": {
+   "tramos": 163,
+   "pct_tramos": 8.4,
+   "km": 80.0,
+   "pct_long": 20.1
+  },
+  "oneway": {
+   "tramos": 212,
+   "pct_tramos": 10.9,
+   "km": 60.1,
+   "pct_long": 15.1
+  },
+  "sidewalk": {
+   "tramos": 0,
+   "pct_tramos": 0.0,
+   "km": 0.0,
+   "pct_long": 0.0
+  },
+  "cycleway": {
+   "tramos": 0,
+   "pct_tramos": 0.0,
+   "km": 0.0,
+   "pct_long": 0.0
+  },
+  "surface": {
+   "tramos": 104,
+   "pct_tramos": 5.4,
+   "km": 65.6,
+   "pct_long": 16.5
+  },
+  "maxspeed": {
+   "tramos": 155,
+   "pct_tramos": 8.0,
+   "km": 78.1,
+   "pct_long": 19.7
+  },
+  "lit": {
+   "tramos": 0,
+   "pct_tramos": 0.0,
+   "km": 0.0,
+   "pct_long": 0.0
+  },
+  "bridge": {
+   "tramos": 11,
+   "pct_tramos": 0.6,
+   "km": 0.5,
+   "pct_long": 0.1
+  }
+ },
+ "variantes_sidewalk_cycleway": {
+  "tramos": 2,
+  "km": 0.6,
+  "claves": [
+   "sidewalk:both"
+  ],
+  "pct_long": 0.15
+ },
+ "highway_cycleway_n": 0,
+ "footway_pedestrian_km": 2.52,
+ "footway_pedestrian_n": 42,
+ "maxspeed_valores": [
+  [
+   "40",
+   68
+  ],
+  [
+   "30",
+   36
+  ],
+  [
+   "80",
+   21
+  ],
+  [
+   "50",
+   20
+  ],
+  [
+   "15",
+   4
+  ],
+  [
+   "60",
+   3
+  ],
+  [
+   "10",
+   2
+  ],
+  [
+   "20",
+   1
+  ]
+ ],
+ "superficie_valores": [
+  [
+   "asphalt",
+   47
+  ],
+  [
+   "dirt",
+   21
+  ],
+  [
+   "paving_stones",
+   12
+  ],
+  [
+   "unhewn_cobblestone",
+   11
+  ],
+  [
+   "unpaved",
+   10
+  ],
+  [
+   "paved",
+   2
+  ],
+  [
+   "sett",
+   1
+  ]
+ ]
+}

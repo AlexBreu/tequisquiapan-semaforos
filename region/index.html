@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tequisquiapan en grande · corredor y red de calles (maqueta 3D)</title>
+<meta name="description" content="Maqueta 3D ligera: la carretera de San Nicolás a Ezequiel Montes (solo dibujo) y un análisis de todas las calles de Tequisquiapan con datos de OpenStreetMap. Propuesta conceptual con supuestos.">
+<style>
+:root{--bg:#0b1119;--glass:rgba(12,19,29,.84);--line:rgba(255,255,255,.13);--ink:#e9eef5;--mut:#9fb0c3;--acc:#45d6ff;--ok:#35e08a;--bad:#ff5a4a;--warn:#ffb020;--prop:#b58cff;--r:10px;--f:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;--fc:'Arial Narrow','Roboto Condensed','Helvetica Neue',Arial,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.4 var(--f);overflow:hidden;-webkit-font-smoothing:antialiased}
+canvas#lienzo{position:fixed;inset:0;width:100vw;height:100vh;display:block;touch-action:none}
+h1,h2,h3{font-family:var(--fc);margin:0;letter-spacing:.01em}
+.glass{background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:var(--r)}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:var(--acc)}
+.btn{background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:8px;padding:7px 11px;font-size:13px;text-align:left;transition:.15s;text-decoration:none;color:inherit;display:inline-block}
+.btn:hover{background:rgba(255,255,255,.13)}
+.btn.on{background:rgba(69,214,255,.18);border-color:var(--acc);color:#fff}
+.btn.princ{background:var(--acc);color:#04202a;border-color:var(--acc);font-weight:600}
+/* panel de capas */
+#panel{position:fixed;left:12px;top:12px;width:312px;max-height:calc(100vh - 24px);overflow:auto;padding:14px;z-index:5}
+#panel h1{font-size:22px;line-height:1.05;font-weight:700}
+#panel .sub{color:var(--mut);font-size:12px;margin:3px 0 10px}
+.modos{display:flex;gap:6px;margin-bottom:6px}
+.modos .btn{flex:1;text-align:center}
+.sec{border-top:1px solid var(--line);padding:9px 0 3px;margin-top:8px}
+.sec h3{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--mut);font-weight:600;margin-bottom:6px}
+.cap{display:flex;align-items:center;gap:8px;width:100%;margin-bottom:5px;padding:6px 9px}
+.cap .sw{width:14px;height:14px;border-radius:4px;flex:none;border:1px solid rgba(255,255,255,.3);opacity:.4}
+.cap.on .sw{opacity:1}
+.cap .tx{flex:1;line-height:1.2}
+.ins{font-size:10px;font-weight:700;letter-spacing:.06em;padding:2px 5px;border-radius:5px;flex:none;color:#04110a}
+.ins.m{background:var(--ok)} .ins.s{background:var(--warn)} .ins.p{background:var(--prop)}
+#notas{font-size:12px;color:#c9d6e4;line-height:1.38}
+#notas p{margin:6px 0;padding-left:8px;border-left:2px solid var(--line)}
+#notas b{color:#fff}
+.mini{font-size:11.5px;color:var(--mut);margin:8px 0 0}
+#panel-x{display:none}
+/* barra superior */
+#sup{position:fixed;right:12px;top:12px;display:flex;gap:6px;z-index:6;flex-wrap:wrap;justify-content:flex-end}
+#b-capas{display:none}
+/* tarjeta del recorrido */
+#tour{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);width:min(640px,calc(100vw - 24px));padding:12px 14px 10px;z-index:8}
+#tour-t{font:700 18px var(--fc);color:var(--acc);margin-bottom:3px}
+#tour-d{font-size:13.5px;line-height:1.42}
+#tour-d b{color:#fff}
+#tour-f{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap;align-items:center}
+#tour-barra{height:3px;background:rgba(255,255,255,.08);border-radius:2px;margin-top:9px;overflow:hidden}
+#tour-barra i{display:block;height:100%;background:var(--acc);width:0;transition:.3s}
+body:not(.tour) #tour{display:none}
+body.tour #panel{display:none}
+body.tour #b-capas{display:none}
+body.final #tour-sig{display:none}
+#tour-datos,#tour-sem{display:none}
+body.final #tour-datos,body.final #tour-sem{display:inline-block}
+/* etiquetas */
+.lb{position:fixed;left:0;top:0;transform:translate(-50%,-100%);pointer-events:none;white-space:nowrap;font:600 12px var(--fc);color:#fff;text-shadow:0 0 3px #000,0 0 6px #000,0 1px 2px #000;z-index:3;will-change:transform}
+.lb.g{font-size:17px;letter-spacing:.03em}
+.lb.m{font-size:13px;color:#dfe9f5}
+.lb.s{font-size:11px;color:#c3d1e1;font-weight:500}
+.lb.sem{color:#7fe3ff}
+.lb i{font-style:normal;font-weight:400;color:#aab9cb}
+#aviso-osm{position:fixed;right:10px;bottom:6px;text-align:right;font-size:10.5px;color:#8da0b5;z-index:2;max-width:46vw;pointer-events:none}
+body.tour #aviso-osm{display:none}
+/* modal */
+#modal{position:fixed;inset:0;background:rgba(4,8,12,.8);z-index:20;display:none;align-items:center;justify-content:center;padding:16px}
+#modal.v{display:flex}
+#modal .caja{max-width:740px;max-height:90vh;overflow:auto;padding:22px 24px;background:#0f1822;border:1px solid var(--line);border-radius:14px;position:relative}
+#modal h2{font-size:26px;margin-bottom:6px}
+#modal h3{font-size:15px;color:var(--acc);margin:14px 0 4px}
+#modal p,#modal li{font-size:13.5px;color:#d6dfeb;margin:4px 0}
+#modal-x{position:absolute;right:12px;top:10px;background:none;border:0;font-size:22px;color:var(--mut)}
+.chip{display:inline-block;font-size:10px;font-weight:700;padding:1px 6px;border-radius:5px;color:#04110a;letter-spacing:.05em}
+.chip.m{background:var(--ok)}.chip.s{background:var(--warn)}.chip.p{background:var(--prop)}
+@media (max-width:760px){
+  #panel{left:8px;right:8px;width:auto;top:56px;max-height:calc(100vh - 210px);display:none}
+  body.capas:not(.tour) #panel{display:block}
+  #panel-x{display:block;position:absolute;right:8px;top:6px;background:none;border:0;font-size:22px;color:var(--mut)}
+  #b-capas{display:inline-block}
+  #sup .btn{padding:6px 9px;font-size:12.5px}
+  #sup{left:8px;right:8px;top:8px;justify-content:flex-start}
+  #tour{bottom:8px;width:calc(100vw - 16px);padding:10px 12px 8px}
+  #tour-t{font-size:16px}
+  #tour-d{font-size:13px;line-height:1.38}
+  #tour .btn{padding:7px 10px;font-size:13px;min-height:36px}
+  .sd{display:none!important}
+  .lb{font-size:11px}.lb.g{font-size:14px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body class="tour">
+<canvas id="lienzo"></canvas>
+<div id="etqs"></div>
+
+<div id="panel" class="glass">
+  <button id="panel-x" aria-label="Cerrar">×</button>
+  <h1>Tequisquiapan en grande</h1>
+  <div class="sub">Corredor San Nicolás – Ezequiel Montes y análisis de todas las calles · OpenStreetMap</div>
+  <div class="modos"><button class="btn on" id="m-corr">Corredor</button><button class="btn" id="m-pueblo">Pueblo</button></div>
+  <div id="capas"></div>
+  <div class="sec"><h3>Qué estás viendo</h3><div id="notas"></div></div>
+  <p class="mini"><span class="chip m">MEDIDO</span> sale de OSM · <span class="chip s">SEÑAL</span> cálculo sin aforos · <span class="chip p">PROPUESTA</span> conceptual, con supuestos.</p>
+</div>
+
+<div id="sup">
+  <button class="btn glass" id="b-capas">☰ Capas</button>
+  <button class="btn glass" id="b-tour">Recorrido</button>
+  <button class="btn glass" id="b-info">¿Qué es esto?</button>
+  <a class="btn glass sd" href="../demo-3d/">Semáforos 3D ↗</a>
+  <a class="btn glass" href="datos.html" id="b-datos">Datos duros ↗</a>
+</div>
+
+<div id="tour" class="glass">
+  <div id="tour-t"></div><div id="tour-d"></div>
+  <div id="tour-f">
+    <button class="btn" id="tour-ant">←</button>
+    <button class="btn princ" id="tour-sig">Siguiente →</button>
+    <button class="btn" id="tour-libre">Explorar</button>
+    <a class="btn" id="tour-datos" href="datos.html">Datos duros ↗</a>
+    <a class="btn" id="tour-sem" href="../demo-3d/">Semáforos 3D ↗</a>
+  </div>
+  <div id="tour-barra"><i></i></div>
+</div>
+
+<div id="aviso-osm">Mapa © colaboradores de OpenStreetMap (ODbL) · relieve plano · propuesta conceptual con supuestos</div>
+
+<div id="modal"><div class="caja">
+  <button id="modal-x" aria-label="Cerrar">×</button>
+  <h2>Tequisquiapan en grande</h2>
+  <p>Una segunda maqueta, ligera, del proyecto de semáforos coordinados. Reúne dos cosas:</p>
+  <h3>1 · El corredor completo (solo dibujo)</h3>
+  <p>La carretera MEX 120 desde San Nicolás, por Tequisquiapan, hasta Ezequiel Montes, trazada <b>sobre las vías de OpenStreetMap</b> (camino más corto en el grafo de vías primarias a terciarias). No hay autos ni simulación; los 6 semáforos con simulación están en <a href="../demo-3d/">la maqueta de semáforos</a>. El relieve es plano: no se usa elevación.</p>
+  <h3>2 · Todas las calles del pueblo</h3>
+  <p>Se bajaron de OSM todas las vías del pueblo y se contó qué dicen sus etiquetas. Con eso se calculan <span class="chip m">MEDIDO</span> conectividad, callejones sin salida, sentidos únicos y destinos; una <span class="chip s">SEÑAL</span> de centralidad de la red; y varias <span class="chip p">PROPUESTAS</span> conceptuales (ciclovías candidatas, banquetas y cruces a atender, calmado de tránsito).</p>
+  <h3>Lo que esta página no puede decir</h3>
+  <ul>
+    <li><b>No hay aforos ni orígenes y destinos.</b> Por eso no afirma un «flujo perfecto»: la centralidad solo indica qué calles quedan en medio de la red, no cuánta gente las usa.</li>
+    <li><b>OSM casi no trae anchos, banquetas ni ciclovías</b> (ver cifras en el recorrido). Sin anchos no se puede decir dónde cabe una ciclovía o una banqueta más ancha: los corredores se eligen por continuidad y destinos y quedan marcados «requiere levantamiento de anchos».</li>
+    <li>Los destinos y las calles son los que alguien capturó en OSM; faltan cosas y algunas están mal conectadas.</li>
+    <li>El ancho con el que se dibujan las calles es ilustrativo.</li>
+  </ul>
+  <h3>Normas usadas (verificadas en el estudio)</h3>
+  <p>LGMSV 2022: art. 6 (jerarquía: peatones, ciclistas, transporte público…), 35-V (intersecciones seguras «especialmente» para peatones), 37 (la vía federal que entra a zona urbana «deberá adaptar su vocación, velocidad y diseño») y 49-III (30 km/h en entorno escolar en vías primarias; 20 km/h en hospitales). Las cifras de diseño de ciclovías y banquetas <b>no están verificadas</b> en este proyecto y no se citan.</p>
+  <h3>Datos y licencia</h3>
+  <p>Mapa © colaboradores de OpenStreetMap, bajo licencia ODbL. Análisis y propuesta: © 2026 Alejandro Breunesse Sánchez · <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/deed.es" rel="license">CC BY-NC-ND 4.0</a> (uso no comercial, sin obras derivadas). Código y método en el repositorio <a href="https://github.com/AlexBreu/tequisquiapan-semaforos">AlexBreu/tequisquiapan-semaforos</a>.</p>
+  <p style="margin-top:10px;font-size:11px;opacity:.75">Es una propuesta ciudadana, no un estudio oficial.</p>
+</div></div>
+<script src="dist/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,41 @@
+{
+ "ruta_usada": "A",
+ "ruta_km": 23.35,
+ "ruta_A_km": 23.35,
+ "ruta_B_km": 23.36,
+ "pasa_a_m_de_semaforos": 0,
+ "refs_km": {
+  "MEX 120": 23.23,
+  "Belisario Domínguez": 0.08,
+  "Benito Juárez": 0.04
+ },
+ "lugares": {
+  "Tequisquiapan": {
+   "distancia_a_la_ruta_m": 704,
+   "km_desde_san_nicolas": 6.91
+  },
+  "San Nicolás": {
+   "distancia_a_la_ruta_m": 214,
+   "km_desde_san_nicolas": 0.0
+  },
+  "Ezequiel Montes": {
+   "distancia_a_la_ruta_m": 36,
+   "km_desde_san_nicolas": 23.35
+  },
+  "semaforos_centroide": {
+   "distancia_a_la_ruta_m": 10,
+   "km_desde_san_nicolas": 7.26
+  }
+ },
+ "recta_km": {
+  "San Nicolás → centro de Tequisquiapan": 7.07,
+  "centro de Tequisquiapan → Ezequiel Montes": 15.85,
+  "San Nicolás → Ezequiel Montes": 21.38
+ },
+ "por_ruta_km": {
+  "San Nicolás → semáforos": 7.26,
+  "semáforos → Ezequiel Montes": 16.09
+ },
+ "ancla_san_nicolas_m": 214,
+ "ancla_ezequiel_m": 36
+}
